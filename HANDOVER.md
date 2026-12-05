@@ -229,8 +229,9 @@ idle + existing FX; enemies stay procedural).
 **Pipeline — `tools/process_character.py`** (Python/Pillow/scipy):
 - Inputs are versioned in-repo: `animations/joe/idle.png` (user's 2D art,
   native transparent alpha — used as-is; legacy dark-bg shots fall back to
-  the flood key; **`IDLE_MIRROR = True` flips it to face RIGHT**, matching
-  the walk — the raw art faces left) and
+  the flood key; **`IDLE_MIRROR = False` — the art already faces RIGHT,
+  same as the walk**; a True setting was bug report #5: the idle then
+  rendered opposite to the walk every time the player stopped) and
   `animations/joe/walking/0021-0077.png` (transparent 1920×1080).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
@@ -294,7 +295,11 @@ was cut at 25 of ~57 frames; (2) screen shake on hit → trauma call
 removed; (3) character semi-transparent → keying ate dark clothing +
 raw walk alpha was soft (both fixed as above); (4) weird shadow between
 the legs → that was the old idle's floor shadow, replaced entirely by
-the user's new idle art (transparent, faces right after mirror).
+the user's new idle art (transparent, faces right); (5) idle faced the
+wrong way after stopping → `IDLE_MIRROR` had been set True on art that
+already faced right — keep it False (orientation verified by pixel
+comparison against the source, not by eye: near-frontal art is easy to
+misread).
 
 **Difficulty pass (2026-12-05, "game is very hard"):** enemy damage
 `thug_punch 4→3`, `bruiser_smash 9→6`; enemy attack cooldowns initial

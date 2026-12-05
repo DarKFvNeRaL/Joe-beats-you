@@ -46,7 +46,8 @@ FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
 WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
 TARGET_H = 220          # on-screen height in game px (1080p)
-IDLE_MIRROR = True      # idle art faces LEFT; walk frames face RIGHT
+IDLE_MIRROR = False     # idle art already faces RIGHT (same as the walk);
+                        # setting True reverses it — user bug report #5
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
 BG_DIST = 15.0          # |px - bg| below this seeds the background flood
 HOLE_FILL = 400         # enclosed transparent islands smaller than this -> opaque
