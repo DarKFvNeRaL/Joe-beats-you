@@ -2,17 +2,18 @@ class_name Enemy
 extends Fighter
 ## Basic beat 'em up enemy with approach / space-out / attack AI.
 ## Two kinds: "thug" (fast, weak) and "bruiser" (slow, heavy hits).
-## Distances are in 1080p units; timings and damage unchanged.
+## Distances are in 1080p units. Difficulty pass 2026-12-05 (user: "game is
+## very hard"): enemy damage down ~30%, attack cooldowns up ~50%.
 
 const ATTACKS: Dictionary = {
 	"thug_punch": {
 		"duration": 0.44, "active_start": 0.15, "active_end": 0.26,
-		"damage": 4, "knockback": 240.0, "reach": 96.0, "lane_range": 60.0,
+		"damage": 3, "knockback": 240.0, "reach": 96.0, "lane_range": 60.0,
 		"lunge": 72.0, "combo_next": "",
 	},
 	"bruiser_smash": {
 		"duration": 0.62, "active_start": 0.24, "active_end": 0.38,
-		"damage": 9, "knockback": 600.0, "reach": 114.0, "lane_range": 72.0,
+		"damage": 6, "knockback": 600.0, "reach": 114.0, "lane_range": 72.0,
 		"lunge": 36.0, "combo_next": "",
 	},
 }
@@ -42,7 +43,7 @@ func _ready() -> void:
 	team = Team.ENEMY
 	configure(kind)
 	super._ready()
-	attack_cooldown = randf_range(0.3, 0.9)
+	attack_cooldown = randf_range(0.6, 1.3)
 	if art != null:
 		art.kind = kind
 		art.size_mult = 1.28 if kind == "bruiser" else 1.0
@@ -87,7 +88,7 @@ func _update_control(delta: float) -> void:
 		move_dir = Vector2.ZERO
 		var atk_name := "bruiser_smash" if kind == "bruiser" else "thug_punch"
 		start_attack(atk_name, ATTACKS[atk_name], 0)
-		attack_cooldown = randf_range(1.4, 2.4) if kind == "bruiser" else randf_range(0.9, 1.7)
+		attack_cooldown = randf_range(2.0, 3.0) if kind == "bruiser" else randf_range(1.4, 2.3)
 		return
 
 	# Otherwise close the gap, or back off while recovering.

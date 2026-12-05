@@ -227,7 +227,10 @@ Implemented as agreed (idle + walk only; attack/hurt/jump fall back to
 idle + existing FX; enemies stay procedural).
 
 **Pipeline — `tools/process_character.py`** (Python/Pillow/scipy):
-- Inputs are versioned in-repo: `animations/joe/idle.png` (user upload) and
+- Inputs are versioned in-repo: `animations/joe/idle.png` (user's 2D art,
+  native transparent alpha — used as-is; legacy dark-bg shots fall back to
+  the flood key; **`IDLE_MIRROR = True` flips it to face RIGHT**, matching
+  the walk — the raw art faces left) and
   `animations/joe/walking/0021-0077.png` (transparent 1920×1080).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
@@ -281,15 +284,23 @@ deleted; `camera_rig.gd`'s trauma shake code still exists but nothing
 feeds it (re-add by calling `GameState.add_trauma()`).
 
 **Validation:** §6.5 harness → **WIN ~frame 5000, score 1200, 0 SCRIPT
-ERROR** (5052 latest; procedural baseline was 5523); death+respawn
-exercised; web re-exported. Raw idle also copied to
-`animations/joe/idle.png` so the pipeline is reproducible from the repo
-alone (walk raws were already uploaded by the user).
+ERROR** (4988 latest, no deaths post-difficulty-pass; procedural baseline
+was 5523); death+respawn path still exercised in earlier runs; web
+re-exported. All raw inputs live in `animations/joe/` so the pipeline is
+reproducible from the repo alone.
 
 **User bug reports fixed (2026-12-05):** (1) walk looped one leg → cycle
 was cut at 25 of ~57 frames; (2) screen shake on hit → trauma call
 removed; (3) character semi-transparent → keying ate dark clothing +
-raw walk alpha was soft (both fixed as above).
+raw walk alpha was soft (both fixed as above); (4) weird shadow between
+the legs → that was the old idle's floor shadow, replaced entirely by
+the user's new idle art (transparent, faces right after mirror).
+
+**Difficulty pass (2026-12-05, "game is very hard"):** enemy damage
+`thug_punch 4→3`, `bruiser_smash 9→6`; enemy attack cooldowns initial
+`0.3–0.9→0.6–1.3 s`, per-attack thug `0.9–1.7→1.4–2.3 s`, bruiser
+`1.4–2.4→2.0–3.0 s`; player `max_health 30→38` (`player.gd`). Smoke run
+after: WIN frame 4988, no deaths, HP 38→29 across all three waves.
 
 ---
 

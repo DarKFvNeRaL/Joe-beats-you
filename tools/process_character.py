@@ -2,7 +2,8 @@
 """Process Joe's raw art into game-ready sprites.
 
 Input  (in the repo):       animations/joe/
-  - idle.png                 solid dark background (keyed out here)
+  - idle.png                 transparent 2D art (used as-is, mirrored to
+                             face right); legacy dark-bg shots are flood-keyed
   - walking/0021..0077.png   transparent 1920x1080 frames — the WHOLE clip
                              is one stride cycle (legs together → one leg
                              leads → together → other leg leads → start)
@@ -45,6 +46,7 @@ FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
 WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
 TARGET_H = 220          # on-screen height in game px (1080p)
+IDLE_MIRROR = True      # idle art faces LEFT; walk frames face RIGHT
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
 BG_DIST = 15.0          # |px - bg| below this seeds the background flood
 HOLE_FILL = 400         # enclosed transparent islands smaller than this -> opaque
@@ -156,11 +158,18 @@ def main() -> int:
     print(f"cycle: {len(walk_src)} frames ({os.path.basename(walk_src[0])}.."
           f"{os.path.basename(walk_src[-1])})")
 
-    # --- idle: flood-key background, harden, trim ---
-    idle = keep_largest_component(harden_alpha(key_background(Image.open(idle_path))))
+    # --- idle: native-alpha art passes through; dark-bg shots get keyed ---
+    idle_src = Image.open(idle_path).convert("RGBA")
+    native_alpha = (np.asarray(idle_src)[..., 3] == 0).mean() > 0.1
+    if native_alpha:
+        idle = keep_largest_component(idle_src)
+    else:
+        idle = keep_largest_component(harden_alpha(key_background(idle_src)))
+    if IDLE_MIRROR:
+        idle = idle.transpose(Image.FLIP_LEFT_RIGHT)
     ib = content_bbox(idle)
     idle_crop = idle.crop(ib)
-    print(f"idle bbox={ib} crop={idle_crop.size}")
+    print(f"idle native_alpha={native_alpha} bbox={ib} crop={idle_crop.size}")
 
     # --- walk: harden alpha (solid body), trim (shared frame coords) ---
     walks = [keep_largest_component(harden_alpha(Image.open(p))) for p in walk_src]
