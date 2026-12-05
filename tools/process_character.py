@@ -3,22 +3,31 @@
 
 Input  (in the repo):       animations/joe/
   - idle.png                 solid dark background (keyed out here)
-  - walking/0021..0077.png   transparent 1920x1080 frames (one 25-frame cycle = 0021..0045)
+  - walking/0021..0077.png   transparent 1920x1080 frames — the WHOLE clip
+                             is one stride cycle (legs together → one leg
+                             leads → together → other leg leads → start)
   (falls back to /home/user/assets-src/joe/ if the repo copy is missing)
 
 Output (in the repo):       assets/characters/joe/
-  - idle.png                 trimmed, bg-keyed, denoised, scaled to game height
-  - walk/000..024.png        one full cycle, shared box, feet-anchored
+  - idle.png                 trimmed, bg-keyed, hardened, scaled to game height
+  - walk/NNN.png             every frame of the cycle, shared box, feet-anchored
   - (also regenerates) scripts/art/joe_frames.gd
 
 Design notes:
+  * Background removal: colour-distance ramp ALONE ate the character's dark
+    clothing (its distance from bg overlaps the ramp). Instead: distance
+    seeds a flood fill from the FRAME BORDER — only background connected to
+    the edge is removed; interior pixels survive regardless of colour.
+  * Walk frames carry soft body alpha (render noise) — harden to binary
+    before downscaling or the character looks ghostly.
   * Shared bounding box + bottom-anchoring keeps feet planted (no jitter).
   * Idle and walk are different renders at different resolutions, so each
     source gets its OWN scale to reach TARGET_H (same on-screen height
     in every state).
-  * Largest-connected-component cleanup removes render/encode noise specks.
-  * Cycle detection said period=25 starting at frame 21; adjust CYCLE_START/
-    CYCLE_LEN if new walks are uploaded.
+  * Cycle = all 57 frames (0021..0077); frame 0077 ≈ 0021 (seam diff is at
+    the consecutive-frame level). A 25-frame cut only captured HALF the
+    stride — it looped the same leading leg (user bug report).
+  * If new walks are uploaded, just re-run this script.
 """
 import os
 import sys
@@ -34,13 +43,32 @@ if not os.path.exists(os.path.join(SRC, "idle.png")):
 OUT_ROOT = os.path.join(PROJ, "assets", "characters", "joe")
 FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
-CYCLE_START = 21
-CYCLE_LEN = 25          # detected period of the walk clip
-WALK_FPS = 30.0         # source fps assumption -> 0.83 s loop
+WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
 TARGET_H = 220          # on-screen height in game px (1080p)
-
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
-KEY_LO, KEY_HI = 22.0, 48.0                # colour-distance alpha ramp
+BG_DIST = 15.0          # |px - bg| below this seeds the background flood
+HOLE_FILL = 400         # enclosed transparent islands smaller than this -> opaque
+
+
+def _border_labels(labels: np.ndarray) -> np.ndarray:
+    border = np.unique(np.concatenate([
+        labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]]))
+    return border[border != 0]
+
+
+def fill_small_holes(alpha: np.ndarray) -> np.ndarray:
+    """Make small enclosed transparent islands opaque (keeps big gaps open)."""
+    holes, hn = ndimage.label(alpha == 0)
+    if hn == 0:
+        return alpha
+    hole_border = set(_border_labels(holes).tolist())
+    out = alpha.copy()
+    for i in range(1, hn + 1):
+        if i in hole_border:
+            continue  # this 'hole' is the outside world
+        if int((holes == i).sum()) < HOLE_FILL:
+            out[holes == i] = 255
+    return out
 
 
 def keep_largest_component(im: Image.Image, alpha_min: int = 64) -> Image.Image:
@@ -58,12 +86,37 @@ def keep_largest_component(im: Image.Image, alpha_min: int = 64) -> Image.Image:
     return Image.fromarray(rgba, "RGBA")
 
 
+def harden_alpha(im: Image.Image, thresh: int = 96) -> Image.Image:
+    """Binary-solid alpha: kills the soft render noise that makes Joe ghostly."""
+    rgba = np.asarray(im.convert("RGBA")).copy()
+    a = np.where(rgba[..., 3] >= thresh, 255, 0).astype(np.uint8)
+    rgba[..., 3] = fill_small_holes(a)
+    return Image.fromarray(rgba, "RGBA")
+
+
 def key_background(im: Image.Image) -> Image.Image:
-    """Ramp alpha to 0 for pixels near the background colour."""
+    """Flood-remove only background connected to the frame border.
+
+    Two hazards, both learned the hard way:
+    - A global colour ramp transparency-eats the dark clothing (its distance
+      from bg overlaps the ramp) — so distance only SEEDS the flood here.
+    - The floor shadow is bg-coloured but darker (dist 15-45) and survives a
+      tight threshold — a dark blob behind the legs. Shadow pixels lie ON the
+      bg colour line (pixel ≈ t·bg, small residual); clothing deviates from
+      that line even when similarly dark, so residual separates them.
+    """
     rgba = np.asarray(im.convert("RGBA")).astype(float)
-    dist = np.sqrt(((rgba[..., :3] - BG) ** 2).sum(axis=-1))
-    alpha = np.clip((dist - KEY_LO) / (KEY_HI - KEY_LO), 0.0, 1.0) * 255.0
-    alpha[alpha < 30] = 0.0                # despeckle
+    px = rgba[..., :3]
+    dist = np.sqrt(((px - BG) ** 2).sum(axis=-1))
+    t = (px @ BG) / float((BG * BG).sum())
+    residual = np.sqrt(((px - t[..., None] * BG) ** 2).sum(axis=-1))
+    near = (dist < BG_DIST) | ((dist < 45.0) & (residual < 12.0))
+    labels, n = ndimage.label(near)
+    if n == 0:
+        return im.convert("RGBA")
+    bg = np.isin(labels, _border_labels(labels))
+    alpha = np.where(bg, 0, 255).astype(np.uint8)
+    alpha = fill_small_holes(alpha)
     out = rgba.copy()
     out[..., 3] = alpha
     return Image.fromarray(out.astype(np.uint8), "RGBA")
@@ -94,22 +147,23 @@ def main() -> int:
         print("missing", idle_path)
         return 1
 
-    walk_src = [os.path.join(SRC, "walking", f"{i:04d}.png")
-                for i in range(CYCLE_START, CYCLE_START + CYCLE_LEN)]
-    for p in walk_src:
-        if not os.path.exists(p):
-            print("missing", p)
-            return 1
+    walk_dir = os.path.join(SRC, "walking")
+    walk_src = [os.path.join(walk_dir, f) for f in sorted(os.listdir(walk_dir))
+                if f.lower().endswith(".png")]
+    if not walk_src:
+        print("no walk frames in", walk_dir)
+        return 1
+    print(f"cycle: {len(walk_src)} frames ({os.path.basename(walk_src[0])}.."
+          f"{os.path.basename(walk_src[-1])})")
 
-    # --- idle: key background, denoise, trim ---
-    idle = keep_largest_component(key_background(Image.open(idle_path)))
+    # --- idle: flood-key background, harden, trim ---
+    idle = keep_largest_component(harden_alpha(key_background(Image.open(idle_path))))
     ib = content_bbox(idle)
     idle_crop = idle.crop(ib)
     print(f"idle bbox={ib} crop={idle_crop.size}")
 
-    # --- walk: one cycle, denoise, trim (shared frame coords) ---
-    walks = [keep_largest_component(Image.open(p).convert("RGBA"), alpha_min=128)
-             for p in walk_src]
+    # --- walk: harden alpha (solid body), trim (shared frame coords) ---
+    walks = [keep_largest_component(harden_alpha(Image.open(p))) for p in walk_src]
     union = None
     for w in walks:
         b = content_bbox(w, alpha_min=64, min_count=6)
@@ -130,6 +184,11 @@ def main() -> int:
 
     os.makedirs(os.path.join(OUT_ROOT, "walk"), exist_ok=True)
 
+    # clear stale walk frames from previous cycle lengths
+    for f in os.listdir(os.path.join(OUT_ROOT, "walk")):
+        if f.endswith(".png"):
+            os.remove(os.path.join(OUT_ROOT, "walk", f))
+
     idle_canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     paste(idle_canvas, idle_crop, s_idle, cw // 2)
     idle_canvas.save(os.path.join(OUT_ROOT, "idle.png"), optimize=True)
@@ -146,7 +205,7 @@ def main() -> int:
         'const IDLE := "res://assets/characters/joe/idle.png"',
         "const WALK := [",
     ]
-    for i in range(CYCLE_LEN):
+    for i in range(len(walk_crops)):
         lines.append(f'\t"res://assets/characters/joe/walk/{i:03d}.png",')
     lines.append("]")
     lines.append(f"const WALK_FPS := {WALK_FPS}")
@@ -155,7 +214,7 @@ def main() -> int:
 
     total = sum(os.path.getsize(os.path.join(OUT_ROOT, "walk", f))
                 for f in os.listdir(os.path.join(OUT_ROOT, "walk")))
-    print(f"wrote {CYCLE_LEN} walk frames + idle ({total // 1024} KB) + joe_frames.gd")
+    print(f"wrote {len(walk_crops)} walk frames + idle ({total // 1024} KB) + joe_frames.gd")
     return 0
 
 

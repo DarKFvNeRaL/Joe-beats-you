@@ -242,8 +242,7 @@ func _collect_hits() -> void:
 			kb_dir = float(facing)
 		var kb := Vector2(kb_dir * float(attack.get("knockback", 180.0)), 0.0)
 		t.take_hit(int(attack.get("damage", 4)), kb, self)
-
-	GameState.add_trauma(clampf(float(attack.get("damage", 4)) * 0.03, 0.06, 0.4))
+		# Screen shake on hit removed by request (camera trauma stays 0).
 
 
 func take_hit(damage: int, kb: Vector2, attacker: Fighter) -> void:

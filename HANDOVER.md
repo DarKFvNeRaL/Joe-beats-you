@@ -108,7 +108,7 @@ scripts/
 | Stage length / lane bounds | `main.gd` → `STAGE_WIDTH`, `LANE_TOP/BOTTOM` |
 | Jump height / airtime | `fighter.gd` → `JUMP_GRAVITY` (2940) + `player.gd` → `jump_velocity` (990) |
 | Depth scaling range | `fighter.gd` → `lerpf(0.90, 1.10, depth_n)` |
-| Camera shake strength | `camera_rig.gd` (27/21 px at full trauma) |
+| Camera shake strength | `camera_rig.gd` (27/21 px at full trauma) — **feed removed**: no `add_trauma` calls remain (shake-on-hit disabled by request) |
 
 ### Controls (input actions are in `input_setup.gd`)
 
@@ -130,7 +130,7 @@ project scaffold · autoloads (input/state/hitstop) · `Fighter` base with
 depth-lane movement, jump-as-visual-offset, state machine (IDLE/WALK/ATTACK/
 HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
-hit-stop + screen shake · wave director with camera lock zones · HUD + full
+hit-stop (screen shake on hit removed by request) · wave director with camera lock zones · HUD + full
 screen-flow (title/pause/game-over/win) · procedural stage (parallax skylines,
 neon shops, wet asphalt) & procedural fighters · crate props · README.
 
@@ -196,7 +196,8 @@ race the first timer.
 `tools/smoke_test.gd` is committed but **inert**. To run: temporarily add
 `SmokeTest="*res://tools/smoke_test.gd"` to `[autoload]` in `project.godot`,
 run `--headless --path . --quit-after 12000`, expect
-`SMOKE_RESULT: WIN` (observed **frame 5307, score 1200**) and
+`SMOKE_RESULT: WIN` (observed **~frame 5000, score 1200** — 5052/5307
+across runs; enemy AI uses `randf`, so exact frame varies) and
 `grep -c "SCRIPT ERROR" log = 0`, then **remove the autoload line** before
 any commit/export (it must never ship).
 
@@ -226,18 +227,35 @@ Implemented as agreed (idle + walk only; attack/hurt/jump fall back to
 idle + existing FX; enemies stay procedural).
 
 **Pipeline — `tools/process_character.py`** (Python/Pillow/scipy):
-- Inputs are versioned in-repo: `animations/joe/idle.png` (user upload,
-  keyed: colour-distance ramp 22→48 vs bg rgb(41,40,53)) and
+- Inputs are versioned in-repo: `animations/joe/idle.png` (user upload) and
   `animations/joe/walking/0021-0077.png` (transparent 1920×1080).
-- Largest-connected-component denoise per frame (kills render specks —
-  the walk frames have alpha noise; without this the union bbox lies).
+- **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
+  (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
+  distance from bg overlaps the ramp (user bug report: "character is now
+  transparent"). Instead distance only seeds a flood from the frame border;
+  additionally the **floor shadow** (bg-coloured but darker, dist 15–45) is
+  caught by testing proximity to the *bg colour line* (`pixel ≈ t·bg`,
+  residual < 12) — clothing deviates from that line even when similarly
+  dark. Result: solid character, no shadow blob.
+- **Walk frames: harden alpha to binary** (≥96 → 255) before downscale —
+  the raw renders carry soft body alpha (only ~36 % fully opaque) which made
+  Joe ghostly in-game; then largest-connected-component cleanup (kills
+  render specks; without it the union bbox lies).
 - **Per-source scale** to `TARGET_H = 220`: idle and walk are different
   resolutions — a single shared scale makes Joe shrink when he walks.
 - Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
-- Outputs: `assets/characters/joe/idle.png` + `walk/000-024.png`
-  (141×220 canvas, 836 KB total) + regenerates `scripts/art/joe_frames.gd`
-  (path constants + `WALK_FPS = 30`; 25-frame cycle = 0021–0045, detected
-  period, 0.83 s loop).
+- Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png`
+  (142×220 canvas, ~1.9 MB) + regenerates `scripts/art/joe_frames.gd`
+  (path constants + `WALK_FPS = 30`).
+- **Cycle = the WHOLE clip, 57 frames 0021→0077** (frame 0077 ≈ 0021, seam
+  diff at the consecutive-frame level). The earlier "period 25" detection
+  was wrong: one stride is ~56 frames (together → one leg leads → together
+  → other leg leads), so a 25-frame cut looped only the first half — the
+  user's "keeps looping the left leg" report. Tune feel via `WALK_FPS`
+  (30 = source-native; 57 frames → 1.9 s full stride).
+- **After regenerating art you MUST re-run `--import`** before running or
+  exporting — new PNGs have no `.import` yet (runtime: "No loader found"
+  → null texture → `get_height` spam).
 - Textures use **`load()` at runtime**, not `preload` (import-order safety).
 
 **Renderer — `scripts/art/fighter_art.gd` dual mode** (§3.3 pose
@@ -257,12 +275,21 @@ interface unchanged):
 
 **Art notes:** idle is near-frontal (user's pose), walk frames face RIGHT —
 `flip_h` handles `facing == -1`. Breathing uses the existing `anim_time`.
+**Screen shake on hit removed by request** (2026-12-05): the
+`GameState.add_trauma(...)` call at the end of Fighter's hit-confirm was
+deleted; `camera_rig.gd`'s trauma shake code still exists but nothing
+feeds it (re-add by calling `GameState.add_trauma()`).
 
-**Validation:** §6.5 harness → **WIN frame 5307, score 1200, 0 SCRIPT
-ERROR** (procedural baseline was 5523); death+respawn exercised; web
-re-exported. Raw idle also copied to `animations/joe/idle.png` so the
-pipeline is reproducible from the repo alone (walk raws were already
-uploaded by the user).
+**Validation:** §6.5 harness → **WIN ~frame 5000, score 1200, 0 SCRIPT
+ERROR** (5052 latest; procedural baseline was 5523); death+respawn
+exercised; web re-exported. Raw idle also copied to
+`animations/joe/idle.png` so the pipeline is reproducible from the repo
+alone (walk raws were already uploaded by the user).
+
+**User bug reports fixed (2026-12-05):** (1) walk looped one leg → cycle
+was cut at 25 of ~57 frames; (2) screen shake on hit → trauma call
+removed; (3) character semi-transparent → keying ate dark clothing +
+raw walk alpha was soft (both fixed as above).
 
 ---
 
