@@ -193,56 +193,82 @@ the deadline. **Never** restore via a SceneTree timer — a second freeze would
 race the first timer.
 
 ### 6.5 Test harness
-To re-validate after changes, temporarily add `tools/smoke_test.gd` (see git
-history `0987b2e..6f6d4d1` era or rewrite: holds `move_right`, taps `attack`
-only while foes exist, taps pause at frame 5) as autoload
-`SmokeTest="*res://tools/smoke_test.gd"`, run headless, expect
-`SMOKE_RESULT: WIN` and 0 `SCRIPT ERROR` lines, then **remove the autoload**
-before committing. Success criteria: waves spawn at triggers (x = 1260 / 3600 /
-5700), lock/unlock camera limits, death→respawn at `camera center` with 1.8 s
-i-frames, WIN at phase 3.
+`tools/smoke_test.gd` is committed but **inert**. To run: temporarily add
+`SmokeTest="*res://tools/smoke_test.gd"` to `[autoload]` in `project.godot`,
+run `--headless --path . --quit-after 12000`, expect
+`SMOKE_RESULT: WIN` (observed **frame 5307, score 1200**) and
+`grep -c "SCRIPT ERROR" log = 0`, then **remove the autoload line** before
+any commit/export (it must never ship).
+
+Bot gotchas (learned the hard way — the game was fine, the bot was wrong):
+- Enemies are children of **`main.world`**, not Main; state via
+  `main.enemies_alive` / `main.player`.
+- Health field is **`health`** (not `hp`); lives are in `GameState.lives`.
+- `dx = player.x - foe.x`: **positive means the foe is on the LEFT** —
+  inverting this makes Joe walk away and punch backwards (0 score, slow deaths).
+- Hold input via `Input.action_press/release` only (§2 gotcha), and log to a
+  file — piping Godot through `head` SIGPIPEs the run.
+Success criteria: waves spawn at triggers (x = 1260 / 3600 / 5700), camera
+locks/unlocks, death→respawn (full HP, i-frames), WIN at phase 3.
 
 ### 6.6 Depth-lane numbers (1080p)
 - Lane: `y 645 (far) … 966 (near)`; camera fixed at `y 540`
 - Stage: 7200 px wide; camera limits 0…7200; wave locks [0,3000] [3000,5250] [5250,7200]
-- Fighter body height ≈ 132 px on screen (44 design units × 3)
+- Player sprite box: **141×220 px** (`base_scale = 1`, pre-scaled art);
+  procedural enemies: body height ≈ 132 px (44 design units × 3, `base_scale = 3`)
 - Depth scale 0.90 (far) → 1.10 (near); bruiser `size_mult = 1.28`
 
 ---
 
-## 7. NEXT BUILD — Asset integration (agreed plan, not yet started)
+## 7. Asset integration — DONE (2026-12-05)
 
-User assets: **front-facing idle** (transparent PNG) + **walk animation PNGs**.
-Files had **not been uploaded** at handover time — the first task is getting
-them into `/home/user/assets-src/` (or chat upload).
+Implemented as agreed (idle + walk only; attack/hurt/jump fall back to
+idle + existing FX; enemies stay procedural).
 
-Agreed pipeline (mirrors the SORproject asset tooling):
+**Pipeline — `tools/process_character.py`** (Python/Pillow/scipy):
+- Inputs are versioned in-repo: `animations/joe/idle.png` (user upload,
+  keyed: colour-distance ramp 22→48 vs bg rgb(41,40,53)) and
+  `animations/joe/walking/0021-0077.png` (transparent 1920×1080).
+- Largest-connected-component denoise per frame (kills render specks —
+  the walk frames have alpha noise; without this the union bbox lies).
+- **Per-source scale** to `TARGET_H = 220`: idle and walk are different
+  resolutions — a single shared scale makes Joe shrink when he walks.
+- Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
+- Outputs: `assets/characters/joe/idle.png` + `walk/000-024.png`
+  (141×220 canvas, 836 KB total) + regenerates `scripts/art/joe_frames.gd`
+  (path constants + `WALK_FPS = 30`; 25-frame cycle = 0021–0045, detected
+  period, 0.83 s loop).
+- Textures use **`load()` at runtime**, not `preload` (import-order safety).
 
-1. **`tools/process_character.py`** (Python/Pillow):
-   - trim transparent margins per frame
-   - compute **one shared bounding box** across idle+all walk frames so feet
-     stay planted (no inter-frame jitter)
-   - scale to ~132 px in-game height
-   - write to `assets/characters/joe/`
-2. **Godot import:** build `SpriteFrames` (walk loop ≈ 8 fps) + idle texture.
-3. **Renderer swap:** replace the *drawing* inside `fighter_art.gd` (or
-   supersede it with an `AnimatedSprite2D`-based node) **while keeping the pose
-   interface from §3.3** — facing flip (flip_h), WALK→anim, IDLE/ATTACK/HURT→
-   idle frame + existing effects (hit-flash, lean, spawn fade, corpse fall,
-   invuln blink, depth scale).
-4. **New idle requested:** user dislikes their current idle — bake a refreshed
-   idle from their static image (reference-guided generation, same character)
-   **plus** procedural breathing in-engine (existing `anim_time` sway hook).
-5. Validate with the §6.5 harness, re-export web, commit.
+**Renderer — `scripts/art/fighter_art.gd` dual mode** (§3.3 pose
+interface unchanged):
+- `kind == "player"` → Sprite2D child built lazily in the `kind` setter;
+  `base_scale = 1.0`; `position = (-w/2, -h)` (feet at fighter origin);
+  `_process` swaps texture on `moving`, `flip_h = facing == -1`, idle
+  breathing bob, hit flash via `self_modulate = Color(3,3,3)` (overbright;
+  parent `modulate` keeps alpha for spawn/invuln effects). `_draw` skipped.
+- All other kinds → procedural draw as before **plus `queue_redraw()`
+  each frame** (latent bug fixed: the original `_draw` never re-ran, so
+  procedural walk legs/hurt lean/flash were frozen after frame 1).
+- `scripts/fighter.gd`: `DESIGN_SCALE` const → `art.base_scale`
+  (procedural 3.0, sprites 1.0) in the depth-scale line.
+- `project.godot`: `default_texture_filter` 0 → **1 (linear)** — pre-scaled
+  art wants bilinear; procedural paths unaffected.
 
-Attack/jump/hit frames don't exist yet — states fall back to idle frame +
-effects (already coded, works with any renderer).
+**Art notes:** idle is near-frontal (user's pose), walk frames face RIGHT —
+`flip_h` handles `facing == -1`. Breathing uses the existing `anim_time`.
+
+**Validation:** §6.5 harness → **WIN frame 5307, score 1200, 0 SCRIPT
+ERROR** (procedural baseline was 5523); death+respawn exercised; web
+re-exported. Raw idle also copied to `animations/joe/idle.png` so the
+pipeline is reproducible from the repo alone (walk raws were already
+uploaded by the user).
 
 ---
 
 ## 8. Roadmap (from README, prioritised)
 
-- [ ] §7 asset pipeline (immediate)
+- [x] §7 asset pipeline (done 2026-12-05: idle + walk integrated, see §7)
 - [ ] SFX + music (hit confirm, whiff, stage theme) — none exist yet
 - [ ] Real attack/hit/death sprite frames; downed/enemy grab states
 - [ ] More enemy archetypes (knife, charger) + boss
@@ -251,7 +277,8 @@ effects (already coded, works with any renderer).
 
 ## 9. Known limitations / tech debt
 
-- All art is procedural placeholder (except incoming player assets)
+- Player art is real sprites (idle + walk; §7); **all enemy/stage art is
+  still procedural placeholder**
 - No sound at all
 - Balance untested against human players
 - `stage_art.gd` redraws the whole screen every frame (fine at this scale;
@@ -262,12 +289,10 @@ effects (already coded, works with any renderer).
 - `Engine.time_scale` hitstop freezes *everything* including HUD banner timers
   (acceptable: freezes are 50–90 ms)
 
-## 10. Git history (local at handover)
+## 10. Git history
 
-```
-6f6d4d1 Native 1920x1080 refactor + Web export preset
-0987b2e Initial commit: 2.5D beat 'em up vertical slice (Godot 4)
-```
-
-Remote target: `origin = https://github.com/DarKFvNeRaL/Joe-beats-you.git`
-(`dist/`, `.godot/` are gitignored; `.svg.import` files are committed.)
+Run `git log --oneline`. Remote: `origin =
+https://github.com/DarKFvNeRaL/Joe-beats-you.git`, branch **`main`**
+(`dist/`, `.godot/` are gitignored; `.svg.import` files are committed).
+Auth for pushes: classic PAT in `~/.git-credentials` (user holds the
+revocation link).

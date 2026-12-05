@@ -322,7 +322,8 @@ func _update_visual() -> void:
 
 	var depth_n := clampf((lane_y - lane_top) / maxf(lane_bottom - lane_top, 1.0), 0.0, 1.0)
 	var depth_scale := lerpf(0.90, 1.10, depth_n)
-	art.scale = Vector2(depth_scale, depth_scale) * art.size_mult * DESIGN_SCALE
+	# art.base_scale: 3.0 for procedural design-unit art, 1.0 for pre-scaled sprites
+	art.scale = Vector2(depth_scale, depth_scale) * art.size_mult * art.base_scale
 
 	var alpha := 1.0
 	if spawn_timer > 0.0:
