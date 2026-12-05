@@ -5,6 +5,10 @@ extends CharacterBody2D
 ## 2.5D model: `position.y` is the *depth lane* (far = small y, near = big y)
 ## and drives y-sorting + depth scaling. Jumping is a purely visual offset
 ## (`jump_height`) so it never fights with the depth axis.
+##
+## The game runs natively at 1920×1080; all spatial values are in 1080p
+## units (the old 640×360 design values ×3). Timings and damage are
+## resolution-independent and unchanged.
 
 signal died(fighter: Fighter)
 signal health_changed(current: int, maximum: int)
@@ -12,22 +16,24 @@ signal health_changed(current: int, maximum: int)
 enum Team { PLAYER, ENEMY }
 enum State { IDLE, WALK, ATTACK, HURT, DEAD }
 
-const JUMP_GRAVITY := 980.0
+## Character art is drawn in 640×360 design units and scaled up by this.
+const DESIGN_SCALE := 3.0
+const JUMP_GRAVITY := 2940.0
 const ART_SCRIPT := preload("res://scripts/art/fighter_art.gd")
 
 @export var team: Team = Team.ENEMY
 @export var max_health: int = 24
-@export var move_speed: float = 130.0
-@export var depth_speed: float = 105.0
-@export var body_width: float = 26.0
-@export var lane_top: float = 215.0
-@export var lane_bottom: float = 322.0
-@export var bounds_x: Vector2 = Vector2(10.0, 2390.0)
+@export var move_speed: float = 390.0
+@export var depth_speed: float = 315.0
+@export var body_width: float = 78.0
+@export var lane_top: float = 645.0
+@export var lane_bottom: float = 966.0
+@export var bounds_x: Vector2 = Vector2(30.0, 7170.0)
 
 var health: int = 1
 var state: State = State.IDLE
 var facing: int = 1
-var lane_y: float = 270.0
+var lane_y: float = 825.0
 var jump_height: float = 0.0
 var jump_velocity: float = 0.0
 var move_dir := Vector2.ZERO
@@ -141,7 +147,7 @@ func _move_free(delta: float) -> void:
 func _move_knockback(delta: float) -> void:
 	position.x = clampf(position.x + knockback.x * delta, bounds_x.x, bounds_x.y)
 	position.y = lane_y
-	knockback = knockback.move_toward(Vector2.ZERO, 1500.0 * delta)
+	knockback = knockback.move_toward(Vector2.ZERO, 4500.0 * delta)
 
 
 func start_attack(atk_name: String, atk: Dictionary, step: int = 0) -> void:
@@ -160,9 +166,9 @@ func start_attack(atk_name: String, atk: Dictionary, step: int = 0) -> void:
 func _tick_attack(delta: float) -> void:
 	attack_time += delta
 
-	if absf(lunge_velocity) > 1.0:
+	if absf(lunge_velocity) > 3.0:
 		position.x = clampf(position.x + lunge_velocity * delta, bounds_x.x, bounds_x.y)
-		lunge_velocity = move_toward(lunge_velocity, 0.0, 700.0 * delta)
+		lunge_velocity = move_toward(lunge_velocity, 0.0, 2100.0 * delta)
 	position.y = lane_y
 
 	var active_start := float(attack.get("active_start", 0.0))
@@ -193,8 +199,8 @@ func _lookup_attack(_atk_name: String) -> Dictionary:
 
 
 func _collect_hits() -> void:
-	var reach := float(attack.get("reach", 30.0))
-	var lane_range := float(attack.get("lane_range", 18.0))
+	var reach := float(attack.get("reach", 90.0))
+	var lane_range := float(attack.get("lane_range", 54.0))
 	var omni := bool(attack.get("omni", false))
 
 	var a_min_x := 0.0
@@ -203,10 +209,10 @@ func _collect_hits() -> void:
 		a_min_x = position.x - reach
 		a_max_x = position.x + reach
 	elif facing == 1:
-		a_min_x = position.x + body_width * 0.5 - 4.0
+		a_min_x = position.x + body_width * 0.5 - 12.0
 		a_max_x = a_min_x + reach
 	else:
-		a_max_x = position.x - body_width * 0.5 + 4.0
+		a_max_x = position.x - body_width * 0.5 + 12.0
 		a_min_x = a_max_x - reach
 	var a_min_y := lane_y - lane_range
 	var a_max_y := lane_y + lane_range
@@ -217,7 +223,7 @@ func _collect_hits() -> void:
 		var t := target as Fighter
 		if t.dead or t.team == team or t.invuln_timer > 0.0:
 			continue
-		if t.jump_height > 26.0:
+		if t.jump_height > 78.0:
 			continue
 		if attack_hit_ids.has(t):
 			continue
@@ -225,8 +231,8 @@ func _collect_hits() -> void:
 		var overlap := (
 			a_min_x < t.position.x + t_half
 			and a_max_x > t.position.x - t_half
-			and a_min_y < t.lane_y + 14.0
-			and a_max_y > t.lane_y - 14.0
+			and a_min_y < t.lane_y + 42.0
+			and a_max_y > t.lane_y - 42.0
 		)
 		if not overlap:
 			continue
@@ -234,7 +240,7 @@ func _collect_hits() -> void:
 		var kb_dir := signf(t.position.x - position.x)
 		if kb_dir == 0.0:
 			kb_dir = float(facing)
-		var kb := Vector2(kb_dir * float(attack.get("knockback", 60.0)), 0.0)
+		var kb := Vector2(kb_dir * float(attack.get("knockback", 180.0)), 0.0)
 		t.take_hit(int(attack.get("damage", 4)), kb, self)
 
 	GameState.add_trauma(clampf(float(attack.get("damage", 4)) * 0.03, 0.06, 0.4))
@@ -312,11 +318,11 @@ func _update_visual() -> void:
 	art.attack_name = attack_name
 	art.anim_time = anim_time
 	art.flash = flash_timer > 0.0
-	art.airborne = jump_height > 0.5
+	art.airborne = jump_height > 1.5
 
 	var depth_n := clampf((lane_y - lane_top) / maxf(lane_bottom - lane_top, 1.0), 0.0, 1.0)
 	var depth_scale := lerpf(0.90, 1.10, depth_n)
-	art.scale = Vector2(depth_scale, depth_scale) * art.size_mult
+	art.scale = Vector2(depth_scale, depth_scale) * art.size_mult * DESIGN_SCALE
 
 	var alpha := 1.0
 	if spawn_timer > 0.0:

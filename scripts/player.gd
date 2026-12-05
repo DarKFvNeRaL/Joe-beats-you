@@ -1,30 +1,31 @@
 extends Fighter
 ## The player: 3-hit punch combo, air kick, and a health-costing special.
+## Distances/knockback are in 1080p units; timings and damage unchanged.
 
 const COMBO: Dictionary = {
 	"jab": {
 		"duration": 0.26, "active_start": 0.06, "active_end": 0.15,
-		"damage": 5, "knockback": 70.0, "reach": 34.0, "lane_range": 20.0,
-		"lunge": 34.0, "combo_next": "hook",
+		"damage": 5, "knockback": 210.0, "reach": 102.0, "lane_range": 60.0,
+		"lunge": 102.0, "combo_next": "hook",
 	},
 	"hook": {
 		"duration": 0.28, "active_start": 0.07, "active_end": 0.17,
-		"damage": 6, "knockback": 90.0, "reach": 36.0, "lane_range": 20.0,
-		"lunge": 26.0, "combo_next": "upper",
+		"damage": 6, "knockback": 270.0, "reach": 108.0, "lane_range": 60.0,
+		"lunge": 78.0, "combo_next": "upper",
 	},
 	"upper": {
 		"duration": 0.44, "active_start": 0.10, "active_end": 0.22,
-		"damage": 11, "knockback": 230.0, "reach": 40.0, "lane_range": 24.0,
-		"lunge": 40.0, "combo_next": "",
+		"damage": 11, "knockback": 690.0, "reach": 120.0, "lane_range": 72.0,
+		"lunge": 120.0, "combo_next": "",
 	},
 	"kick": {
 		"duration": 0.34, "active_start": 0.07, "active_end": 0.18,
-		"damage": 8, "knockback": 120.0, "reach": 40.0, "lane_range": 22.0,
-		"lunge": 30.0, "combo_next": "",
+		"damage": 8, "knockback": 360.0, "reach": 120.0, "lane_range": 66.0,
+		"lunge": 90.0, "combo_next": "",
 	},
 	"special": {
 		"duration": 0.55, "active_start": 0.12, "active_end": 0.44,
-		"damage": 10, "knockback": 240.0, "reach": 48.0, "lane_range": 36.0,
+		"damage": 10, "knockback": 720.0, "reach": 144.0, "lane_range": 108.0,
 		"omni": true, "armor": true, "lunge": 0.0, "combo_next": "",
 	},
 }
@@ -33,8 +34,8 @@ const COMBO: Dictionary = {
 func _ready() -> void:
 	team = Team.PLAYER
 	max_health = 30
-	move_speed = 148.0
-	depth_speed = 112.0
+	move_speed = 444.0
+	depth_speed = 336.0
 	super._ready()
 	add_to_group("player")
 	if art != null:
@@ -64,7 +65,7 @@ func _update_control(delta: float) -> void:
 		move_dir = move_dir.normalized()
 
 	if Input.is_action_just_pressed("jump") and jump_height <= 0.0 and jump_velocity <= 0.0:
-		jump_velocity = 330.0
+		jump_velocity = 990.0
 	elif Input.is_action_just_pressed("attack"):
 		if jump_height > 0.0:
 			start_attack("kick", COMBO["kick"])

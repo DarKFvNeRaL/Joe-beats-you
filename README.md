@@ -3,7 +3,7 @@
 A **2.5D side-scrolling beat 'em up** built from scratch with **Godot 4** (GDScript).
 Classic depth-lane gameplay in the spirit of *Streets of Rage* / *Final Fight*: move
 left/right and up/down a walk lane, juggle enemies with combos, and survive three
-enemy waves locked behind the camera.
+enemy waves locked behind the camera. Renders **natively at 1920×1080**.
 
 ## Requirements
 

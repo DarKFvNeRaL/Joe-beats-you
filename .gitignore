@@ -4,3 +4,6 @@
 # Exports
 export_presets.cfg
 *.translation
+
+# Web export build
+dist/

@@ -2,6 +2,8 @@ extends Node2D
 ## Game director: builds the stage, spawns the player, runs the wave
 ## script (spawn → camera lock → clear → unlock), and handles the
 ## title / game-over / win flow.
+##
+## All spatial values are 1080p units (native 1920×1080).
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
@@ -9,45 +11,45 @@ const STAGE_ART := preload("res://scripts/art/stage_art.gd")
 const CAMERA_RIG := preload("res://scripts/camera_rig.gd")
 const CRATE := preload("res://scripts/props/crate.gd")
 
-const STAGE_WIDTH := 2400.0
-const LANE_TOP := 215.0
-const LANE_BOTTOM := 322.0
+const STAGE_WIDTH := 7200.0
+const LANE_TOP := 645.0
+const LANE_BOTTOM := 966.0
 
 var WAVES: Array = [
 	{
-		"trigger": 420.0,
-		"lock": [0.0, 1000.0],
+		"trigger": 1260.0,
+		"lock": [0.0, 3000.0],
 		"spawns": [
-			{"x": 680.0, "lane": 250.0, "kind": "thug"},
-			{"x": 760.0, "lane": 300.0, "kind": "thug"},
-			{"x": 845.0, "lane": 272.0, "kind": "thug"},
+			{"x": 2040.0, "lane": 750.0, "kind": "thug"},
+			{"x": 2280.0, "lane": 900.0, "kind": "thug"},
+			{"x": 2535.0, "lane": 816.0, "kind": "thug"},
 		],
 	},
 	{
-		"trigger": 1200.0,
-		"lock": [1000.0, 1750.0],
+		"trigger": 3600.0,
+		"lock": [3000.0, 5250.0],
 		"spawns": [
-			{"x": 1440.0, "lane": 245.0, "kind": "thug"},
-			{"x": 1545.0, "lane": 308.0, "kind": "thug"},
-			{"x": 1650.0, "lane": 275.0, "kind": "bruiser"},
+			{"x": 4320.0, "lane": 735.0, "kind": "thug"},
+			{"x": 4635.0, "lane": 924.0, "kind": "thug"},
+			{"x": 4950.0, "lane": 825.0, "kind": "bruiser"},
 		],
 	},
 	{
-		"trigger": 1900.0,
-		"lock": [1750.0, 2400.0],
+		"trigger": 5700.0,
+		"lock": [5250.0, 7200.0],
 		"spawns": [
-			{"x": 2040.0, "lane": 248.0, "kind": "thug"},
-			{"x": 2230.0, "lane": 305.0, "kind": "thug"},
-			{"x": 2140.0, "lane": 275.0, "kind": "bruiser"},
+			{"x": 6120.0, "lane": 744.0, "kind": "thug"},
+			{"x": 6690.0, "lane": 915.0, "kind": "thug"},
+			{"x": 6420.0, "lane": 825.0, "kind": "bruiser"},
 		],
 	},
 ]
 
 var crate_positions: Array = [
-	Vector2(360.0, 306.0),
-	Vector2(1080.0, 238.0),
-	Vector2(1560.0, 314.0),
-	Vector2(2050.0, 250.0),
+	Vector2(1080.0, 918.0),
+	Vector2(3240.0, 714.0),
+	Vector2(4680.0, 942.0),
+	Vector2(6150.0, 750.0),
 ]
 
 var player: Fighter
@@ -93,8 +95,8 @@ func _ready() -> void:
 	player = PLAYER_SCENE.instantiate()
 	player.lane_top = LANE_TOP
 	player.lane_bottom = LANE_BOTTOM
-	player.bounds_x = Vector2(10.0, STAGE_WIDTH - 10.0)
-	player.position = Vector2(120.0, 275.0)
+	player.bounds_x = Vector2(30.0, STAGE_WIDTH - 30.0)
+	player.position = Vector2(360.0, 825.0)
 	player.died.connect(_on_player_died)
 	world.add_child(player)
 
@@ -139,14 +141,14 @@ func _spawn_wave(index: int) -> void:
 	lock_bounds = [float(lock[0]), float(lock[1])]
 	camera.limit_left = int(lock_bounds[0])
 	camera.limit_right = int(lock_bounds[1])
-	player.bounds_x = Vector2(lock_bounds[0] + 16.0, lock_bounds[1] - 16.0)
+	player.bounds_x = Vector2(lock_bounds[0] + 48.0, lock_bounds[1] - 48.0)
 
 	for s in wave["spawns"]:
 		var e := ENEMY_SCENE.instantiate() as Enemy
 		e.configure(String(s["kind"]))
 		e.lane_top = LANE_TOP
 		e.lane_bottom = LANE_BOTTOM
-		e.bounds_x = Vector2(lock_bounds[0] + 10.0, lock_bounds[1] - 10.0)
+		e.bounds_x = Vector2(lock_bounds[0] + 30.0, lock_bounds[1] - 30.0)
 		e.position = Vector2(float(s["x"]), float(s["lane"]))
 		e.died.connect(_on_enemy_died)
 		world.add_child(e)
@@ -162,7 +164,7 @@ func _check_wave_clear() -> void:
 	wave_active = false
 	camera.limit_left = 0
 	camera.limit_right = int(STAGE_WIDTH)
-	player.bounds_x = Vector2(10.0, STAGE_WIDTH - 10.0)
+	player.bounds_x = Vector2(30.0, STAGE_WIDTH - 30.0)
 
 	if wave_index >= WAVES.size() - 1:
 		GameState.set_phase(GameState.Phase.WIN)
@@ -189,8 +191,8 @@ func _on_player_died(_fighter: Fighter) -> void:
 func _try_respawn() -> void:
 	if GameState.phase != GameState.Phase.PLAYING or player == null or not player.dead:
 		return
-	var x: float = clampf(camera.get_screen_center_position().x, 60.0, STAGE_WIDTH - 60.0)
+	var x: float = clampf(camera.get_screen_center_position().x, 180.0, STAGE_WIDTH - 180.0)
 	if wave_active:
-		x = clampf(x, lock_bounds[0] + 40.0, lock_bounds[1] - 40.0)
-	player.revive(Vector2(x, 275.0))
+		x = clampf(x, lock_bounds[0] + 120.0, lock_bounds[1] - 120.0)
+	player.revive(Vector2(x, 825.0))
 	hud.banner("BACK IN THE FIGHT!", 1.0)
