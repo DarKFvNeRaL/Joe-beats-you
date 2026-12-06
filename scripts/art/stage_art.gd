@@ -23,6 +23,34 @@ var _px1: Texture2D   # parallax 1: user's looping city panorama
 var _px2: Texture2D   # parallax 2: user's neon city layer (transparent sky)
 var _px3: Texture2D   # parallax 3: user's street/shops layer (fills the black band)
 var _px4: Texture2D   # parallax 4: user's road strip (bottom band, foreground)
+# --- background FX (phases A/B; all code-generated, no asset changes) ---
+var _t := 0.0             # shared clock (s) for every FX below
+var _p2_flick := 1.0      # parallax 2 flicker dip (shared layer -> glows)
+# cached layer geometry, set while the layer draws, reused by the FX draws:
+var _s2 := 0.0
+var _tw2 := 0.0
+var _y2 := 0.0
+var _th2 := 0.0
+var _s3 := 0.0
+var _tw3 := 0.0
+var _y3 := 0.0
+var _th3 := 0.0
+var _y3_bot := 0.0        # screen y of p3 content bottom (reflection band)
+var _glow_tex: GradientTexture2D    # soft radial blob (glows + road sweep)
+var _streak_tex: GradientTexture2D  # vertical fade (wet-street reflections)
+# Neon glow anchors: [layer, art_fx, art_fy, w, h, r, g, b, alpha, phase]
+const GLOWS := [
+	[2, 0.504, 0.591, 300.0, 340.0, 0.60, 0.80, 1.00, 0.22, 0.0],  # billboard screens
+	[2, 0.580, 0.500, 140.0, 200.0, 1.00, 0.70, 0.30, 0.30, 1.7],  # HOTEL sign
+	[2, 0.855, 0.557, 200.0, 220.0, 1.00, 0.40, 0.90, 0.30, 3.1],  # KAZE sign
+	[3, 0.041, 0.584, 260.0, 140.0, 0.30, 0.90, 1.00, 0.35, 0.8],  # TECH 1
+	[3, 0.137, 0.584, 260.0, 140.0, 0.30, 0.90, 1.00, 0.35, 2.2],  # TECH 2
+	[3, 0.309, 0.584, 220.0, 130.0, 1.00, 0.30, 0.15, 0.35, 4.0],  # ramen sign
+	[3, 0.480, 0.699, 340.0, 200.0, 1.00, 0.30, 0.90, 0.30, 1.2],  # fashion store
+	[3, 0.614, 0.578, 170.0, 160.0, 1.00, 0.35, 0.75, 0.38, 5.0],  # oni neon
+	[3, 0.743, 0.700, 240.0, 170.0, 1.00, 0.40, 0.85, 0.32, 2.7],  # bar neon
+	[3, 0.967, 0.744, 170.0, 160.0, 1.00, 0.40, 0.70, 0.35, 0.4],  # devil mask
+]
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -37,6 +65,28 @@ func _ready() -> void:
 	_px2 = load("res://assets/stage/parallax2.png")
 	_px3 = load("res://assets/stage/parallax3.png")
 	_px4 = load("res://assets/stage/parallax4.png")
+
+	# FX textures: generated at runtime (no files added, no assets touched).
+	_glow_tex = GradientTexture2D.new()
+	var glow_gr := Gradient.new()
+	glow_gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+	glow_gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	_glow_tex.gradient = glow_gr
+	_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	_glow_tex.fill_from = Vector2(0.5, 0.5)
+	_glow_tex.fill_to = Vector2(0.5, 0.0)
+	_glow_tex.width = 128
+	_glow_tex.height = 128
+	_streak_tex = GradientTexture2D.new()
+	var streak_gr := Gradient.new()
+	streak_gr.colors = PackedColorArray([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+	streak_gr.offsets = PackedFloat32Array([0.0, 1.0])
+	_streak_tex.gradient = streak_gr
+	_streak_tex.fill = GradientTexture2D.FILL_LINEAR
+	_streak_tex.fill_from = Vector2(0.5, 0.0)
+	_streak_tex.fill_to = Vector2(0.5, 1.0)
+	_streak_tex.width = 64
+	_streak_tex.height = 128
 
 	var x := -2100.0
 	while x < 13200.0:
@@ -82,16 +132,20 @@ func _draw() -> void:
 	var cam_x := 960.0
 	if camera != null:
 		cam_x = camera.get_screen_center_position().x
+	_t = Time.get_ticks_msec() * 0.001
 	#_draw_sky(cam_x)
 	_draw_parallax1(cam_x)
 	_draw_parallax2(cam_x)
 	_draw_parallax3(cam_x)
+	_draw_neon_glows(cam_x)
+	_draw_reflections(cam_x)
 	_draw_parallax4(cam_x)
+	_draw_road_sweep()
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
 	#_draw_shops(cam_x)
 	#_draw_ground(cam_x)
-	#_draw_vignette()
+	_draw_vignette()
 
 
 func _draw_sky(cam_x: float) -> void:
@@ -127,9 +181,12 @@ func _draw_parallax1(cam_x: float) -> void:
 	# that competes with the character's crispness).
 	var scroll := fmod(roundf(cam_x * 0.05), tw)       # 5 % of camera (= player) speed
 	var world_off := cam_x - VIEW_W * 0.5
+	# A1: skyline "breathing" — brightness pulse only (no resample, no shimmer).
+	var breath := 1.0 + 0.03 * sin(_t * TAU / 7.0)
+	var mod1 := Color(breath, breath, breath, 1.0)
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
-		draw_texture_rect(_px1, Rect2(x_screen + world_off, y, tw, th), false)
+		draw_texture_rect(_px1, Rect2(x_screen + world_off, y, tw, th), false, mod1)
 		x_screen += tw
 
 
@@ -145,9 +202,22 @@ func _draw_parallax2(cam_x: float) -> void:
 	var y := (VIEW_H - th) * 0.5 - 205.0               # centred, raised 205 px total (20+30+50+15+40+20+20+10 per user)
 	var scroll := fmod(roundf(cam_x * 0.10), tw)       # 10 % of camera speed (2x layer 1, user request)
 	var world_off := cam_x - VIEW_W * 0.5
+	# A2: neon "hum" (slow sine) + rare deterministic flicker dips; the dip
+	# factor is shared with this layer's glow overlays via _p2_flick.
+	var hum := 1.0 + 0.04 * sin(_t * TAU / 6.0)
+	var slot := int(floor(_t / 0.65))
+	_p2_flick = 1.0
+	if hash(slot * 7919) % 100 < 5 and _t - float(slot) * 0.65 < 0.12:
+		_p2_flick = 0.55
+	hum *= _p2_flick
+	var mod2 := Color(hum, hum, hum, 1.0)
+	_s2 = scroll
+	_tw2 = tw
+	_y2 = y
+	_th2 = th
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
-		draw_texture_rect(_px2, Rect2(x_screen + world_off, y, tw, th), false)
+		draw_texture_rect(_px2, Rect2(x_screen + world_off, y, tw, th), false, mod2)
 		x_screen += tw
 
 
@@ -167,6 +237,11 @@ func _draw_parallax3(cam_x: float) -> void:
 	var y := VIEW_H - th - 151.0 + tail               # content bottom ~y929 (user's red line, +8 up)
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
 	var world_off := cam_x - VIEW_W * 0.5
+	_s3 = scroll
+	_tw3 = tw
+	_y3 = y
+	_th3 = th
+	_y3_bot = y + 2611.0 * (th / 2896.0)              # content bottom row (reflection band)
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
 		draw_texture_rect(_px3, Rect2(x_screen + world_off, y, tw, th), false)
@@ -300,10 +375,107 @@ func _draw_ground(cam_x: float) -> void:
 		draw_rect(Rect2(x + sh["w"] * 0.6, ROAD_Y, 48.0, VIEW_H - ROAD_Y), Color(neon.r, neon.g, neon.b, 0.07))
 
 
+## B5: soft glow blobs over the art's own neon signs. Anchors are art
+## fractions, so they track their layer's scroll/zoom exactly. Pulses with
+## a per-sign phase; p2 glows also inherit the layer's flicker dip.
+func _draw_neon_glows(cam_x: float) -> void:
+	if _glow_tex == null:
+		return
+	var world_off := cam_x - VIEW_W * 0.5
+	for g in GLOWS:
+		var layer := int(g[0])
+		var tw: float
+		var scroll: float
+		var y_draw: float
+		var th: float
+		var asset_h: float
+		var flick := 1.0
+		if layer == 2:
+			if _tw2 <= 0.0:
+				continue
+			tw = _tw2
+			scroll = _s2
+			y_draw = _y2
+			th = _th2
+			asset_h = 724.0
+			flick = _p2_flick
+		else:
+			if _tw3 <= 0.0:
+				continue
+			tw = _tw3
+			scroll = _s3
+			y_draw = _y3
+			th = _th3
+			asset_h = 2896.0
+		var pulse := 0.82 + 0.18 * sin(_t * TAU / 3.4 + float(g[9]))
+		var a: float = float(g[8]) * pulse * flick
+		if a <= 0.01:
+			continue
+		var w: float = float(g[3])
+		var h: float = float(g[4])
+		var cy := y_draw + float(g[2]) * (th / asset_h)
+		var cx := fmod(world_off - scroll + float(g[1]) * tw, tw)
+		if cx < 0.0:
+			cx += tw
+		var col := Color(float(g[5]), float(g[6]), float(g[7]), a)
+		for k in range(-1, 2):
+			var x := cx + float(k) * tw
+			if x + w * 0.5 < 0.0 or x - w * 0.5 > float(VIEW_W):
+				continue
+			draw_texture_rect(_glow_tex, Rect2(x - w * 0.5, cy - h * 0.5, w, h), false, col)
+
+
+## B6: wet-street reflection streaks under every parallax-3 glow — same x
+## anchors, same pulse, fading down p3's bottom band (above the road layer).
+func _draw_reflections(cam_x: float) -> void:
+	if _streak_tex == null or _tw3 <= 0.0:
+		return
+	var world_off := cam_x - VIEW_W * 0.5
+	var band_h := 170.0
+	var top := _y3_bot - band_h
+	for g in GLOWS:
+		if int(g[0]) != 3:
+			continue
+		var pulse := 0.82 + 0.18 * sin(_t * TAU / 3.4 + float(g[9]))
+		var a: float = float(g[8]) * pulse * 0.55
+		if a <= 0.01:
+			continue
+		var w: float = float(g[3]) * 0.7
+		var cx := fmod(world_off - _s3 + float(g[1]) * _tw3, _tw3)
+		if cx < 0.0:
+			cx += _tw3
+		var col := Color(float(g[5]), float(g[6]), float(g[7]), a)
+		for k in range(-1, 2):
+			var x := cx + float(k) * _tw3
+			if x + w * 0.5 < 0.0 or x - w * 0.5 > float(VIEW_W):
+				continue
+			draw_texture_rect(_streak_tex, Rect2(x - w * 0.5, top, w, band_h), false, col)
+
+
+## B7: headlight sweep — a soft warm streak glides across the road band
+## every 15 s (1.4 s pass, sine fade in/out). Screen-space, clipped to y.
+func _draw_road_sweep() -> void:
+	if _glow_tex == null:
+		return
+	var cyc := fmod(_t, 15.0)
+	if cyc >= 1.4:
+		return
+	var p := cyc / 1.4
+	var x := lerpf(-460.0, float(VIEW_W) + 460.0, p)
+	var a := 0.30 * sin(p * PI)
+	if a <= 0.0:
+		return
+	draw_texture_rect(_glow_tex, Rect2(x - 260.0, 950.0, 520.0, 90.0), false,
+			Color(1.0, 0.95, 0.85, a))
+
+
+## A3: vignette (was commented out) with a slow breathing strength.
 func _draw_vignette() -> void:
+	var k := 0.85 + 0.15 * sin(_t * TAU / 8.0)
 	for i in range(5):
-		var a := 0.16 * float(5 - i) / 5.0
+		var a := 0.16 * k * float(5 - i) / 5.0
 		draw_rect(Rect2(float(i) * 24.0, 0.0, 24.0, VIEW_H), Color(0, 0, 0, a))
 		draw_rect(Rect2(VIEW_W - 24.0 - float(i) * 24.0, 0.0, 24.0, VIEW_H), Color(0, 0, 0, a))
 	for i in range(4):
-		draw_rect(Rect2(0.0, VIEW_H - 18.0 - float(i) * 18.0, VIEW_W, 18.0), Color(0, 0, 0, 0.05 * float(4 - i)))
+		draw_rect(Rect2(0.0, VIEW_H - 18.0 - float(i) * 18.0, VIEW_W, 18.0),
+				Color(0, 0, 0, 0.05 * k * float(4 - i)))
