@@ -11,7 +11,7 @@ func _ready() -> void:
 	position_smoothing_enabled = true
 	position_smoothing_speed = 21.0
 	limit_left = 0
-	limit_right = 7200
+	limit_right = 21600   # main overrides with STAGE_WIDTH after add_child
 	limit_top = 0
 	limit_bottom = 1080
 	position = Vector2(960.0, 540.0)

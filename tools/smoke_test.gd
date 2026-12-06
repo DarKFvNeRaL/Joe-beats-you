@@ -97,7 +97,8 @@ func _process(_delta: float) -> void:
 		reported = true
 		print("SMOKE_RESULT: FAIL game_over frame=", frame, " score=", gs.score)
 		_finish()
-	elif frame > 11000 and not reported:
+	elif frame > 28000 and not reported:
+		# 21600 px stage: a full run needs ~17k frames (quit-after 30000).
 		reported = true
 		print("SMOKE_RESULT: FAIL timeout frame=", frame, " phase=", phase)
 		_finish()

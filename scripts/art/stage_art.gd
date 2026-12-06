@@ -6,7 +6,7 @@ extends Node2D
 var camera: Camera2D
 var lane_top := 645.0
 var lane_bottom := 966.0
-var stage_width := 7200
+var stage_width := 21600
 
 const VIEW_W := 1920.0
 const VIEW_H := 1080.0

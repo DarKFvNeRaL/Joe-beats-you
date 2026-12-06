@@ -12,13 +12,17 @@ const STAGE_ART := preload("res://scripts/art/stage_art.gd")
 const CAMERA_RIG := preload("res://scripts/camera_rig.gd")
 const CRATE := preload("res://scripts/props/crate.gd")
 
-const STAGE_WIDTH := 7200.0
+const STAGE_WIDTH := 21600.0   # tripled 2026-12-06 (was 7200)
+const STAGE_SEG := 7200.0      # one content segment; the pattern repeats
+const STAGE_COPIES := 3        # segments in the stage
 const LANE_TOP := 645.0
 const LANE_BOTTOM := 966.0
 
 ## Invisible pacing groups: spawn when the player crosses `trigger`;
 ## members appear just off the RIGHT edge of the view and walk in.
-var GROUPS: Array = [
+## BASE = one 7200 px segment (3 groups); GROUPS = pattern × STAGE_COPIES
+## (9 groups / triggers 1260…20100 after the triple).
+const BASE_GROUPS: Array = [
 	{
 		"trigger": 1260.0,
 		"spawns": [
@@ -44,13 +48,15 @@ var GROUPS: Array = [
 		],
 	},
 ]
+var GROUPS: Array = []
 
-var crate_positions: Array = [
+const BASE_CRATES: Array = [
 	Vector2(1080.0, 918.0),
 	Vector2(3240.0, 714.0),
 	Vector2(4680.0, 942.0),
 	Vector2(6150.0, 750.0),
 ]
+var crate_positions: Array = []
 
 var player: Fighter
 var camera: Camera2D
@@ -65,6 +71,16 @@ var respawn_timer := 0.0
 
 func _ready() -> void:
 	GameState.reset()
+
+	# Repeat the 7200 px content pattern across the whole stage.
+	for copy_i in range(STAGE_COPIES):
+		var off := float(copy_i) * STAGE_SEG
+		for g in BASE_GROUPS:
+			var g2: Dictionary = (g as Dictionary).duplicate(true)
+			g2["trigger"] = float(g2["trigger"]) + off
+			GROUPS.append(g2)
+		for pos in BASE_CRATES:
+			crate_positions.append((pos as Vector2) + Vector2(off, 0.0))
 
 	var stage := STAGE_ART.new()
 	stage.name = "Stage"

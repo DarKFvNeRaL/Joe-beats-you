@@ -199,9 +199,10 @@ race the first timer.
 ### 6.5 Test harness
 `tools/smoke_test.gd` is committed but **inert**. To run: temporarily add
 `SmokeTest="*res://tools/smoke_test.gd"` to `[autoload]` in `project.godot`,
-run `--headless --path . --quit-after 12000`, expect
-`SMOKE_RESULT: WIN` (observed **~frame 5000, score 1200** — 5052/5307
-across runs; enemy AI uses `randf`, so exact frame varies) and
+run `--headless --path . --quit-after 30000` (21600 px stage — a full
+run needs ~17 k frames; harness timeout is frame 28000), expect
+`SMOKE_RESULT: WIN` (score 1200; enemy AI uses `randf`, so the exact
+frame varies) and
 `grep -c "SCRIPT ERROR" log = 0`, then **remove the autoload line** before
 any commit/export (it must never ship).
 
@@ -214,13 +215,15 @@ Bot gotchas (learned the hard way — the game was fine, the bot was wrong):
 - Hold input via `Input.action_press/release` only (§2 gotcha), and log to a
   file — piping Godot through `head` SIGPIPEs the run.
 Success criteria: enemy groups stream in from the right at triggers
-(x = 1260 / 3600 / 5700) with **no camera locks or banners**, death→
+(7200 px pattern ×3 → x = 1260 / 3600 / 5700 / 8460 / 10800 / 12900 /
+15660 / 18000 / 20100) with **no camera locks or banners**, death→
 respawn (full HP, i-frames), WIN at phase 3 (all groups spawned + cleared).
 
 ### 6.6 Depth-lane numbers (1080p)
 - Lane: `y 645 (far) … 966 (near)`; camera fixed at `y 540`
-- Stage: 7200 px wide; camera limits 0…7200 **always** (no wave locks —
-  single continuous stage since 2026-12-06)
+- Stage: **21600 px wide** (7200 × 3, tripled 2026-12-06); camera limits
+  0…21600 **always** (no wave locks — single continuous stage); content
+  = one 7200 px pattern (3 groups + 4 crates) repeated ×3
 - Player sprite box: **141×220 px** (`base_scale = 1`, pre-scaled art);
   procedural enemies: body height ≈ 132 px (44 design units × 3, `base_scale = 3`)
 - Depth scale 0.90 (far) → 1.10 (near); bruiser `size_mult = 1.28`
