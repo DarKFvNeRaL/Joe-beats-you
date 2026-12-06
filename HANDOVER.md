@@ -143,12 +143,8 @@ street/shops layer, factor 0.50 (user), zoom ≈2.36×, ORIGINAL file byte-for-b
 (no processing/blend — standing rule), content-anchored above its transparent
 tail; parallax 4 = `assets/stage/parallax4.png` road strip, factor 0.50 (same
 as 3), native ×1.10 (3243×270), content-bottom on the screen edge (fills game
-y 905-1080), byte-for-byte — all integer world steps; background FX: p1
-brightness breath (±3%/7s), p2 neon hum (±4%/6s) + seeded flicker dips,
-breathing vignette, neon glow overlays on the art's own signs (art-fraction
-anchors, in GLOWS), matching wet-street reflection streaks, road headlight
-sweep every 15 s — all runtime-gradient/code, no asset changes; procedural
-sky/shops/street still commented out) & procedural fighters · README. (Wooden
+y 905-1080), byte-for-byte — all integer world steps; procedural sky/shops/street
+vignette still commented out) & procedural fighters · README. (Wooden
 crates removed at the user's request, 2026-12-06 —
 `scripts/props/crate.gd` deleted.)
 
