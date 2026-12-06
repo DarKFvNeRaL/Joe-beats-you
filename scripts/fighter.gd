@@ -324,7 +324,7 @@ func _update_visual() -> void:
 	art.airborne = jump_height > 1.5
 
 	var depth_n := clampf((lane_y - lane_top) / maxf(lane_bottom - lane_top, 1.0), 0.0, 1.0)
-	var depth_scale := lerpf(0.90, 1.10, depth_n)
+	var depth_scale := lerpf(0.90, 1.25, depth_n)
 	# art.base_scale: 3.0 for procedural design-unit art, 1.0 for pre-scaled sprites
 	art.scale = Vector2(depth_scale, depth_scale) * art.size_mult * art.base_scale
 
