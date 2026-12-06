@@ -15,8 +15,11 @@ const CRATE := preload("res://scripts/props/crate.gd")
 const STAGE_WIDTH := 21600.0   # tripled 2026-12-06 (was 7200)
 const STAGE_SEG := 7200.0      # one content segment; the pattern repeats
 const STAGE_COPIES := 3        # segments in the stage
-const LANE_TOP := 645.0
-const LANE_BOTTOM := 966.0
+## Walkable band = the red zone the user marked on the preview (2026-12-06):
+## feet stay between game y 791 (red top edge) and 1080 (screen bottom) so
+## the character can never stand on top of parallax 2.
+const LANE_TOP := 791.0
+const LANE_BOTTOM := 1080.0
 
 ## Invisible pacing groups: spawn when the player crosses `trigger`;
 ## members appear just off the RIGHT edge of the view and walk in.
@@ -26,25 +29,25 @@ const BASE_GROUPS: Array = [
 	{
 		"trigger": 1260.0,
 		"spawns": [
-			{"lane": 750.0, "kind": "thug"},
-			{"lane": 900.0, "kind": "thug"},
-			{"lane": 816.0, "kind": "thug"},
+			{"lane": 886.0, "kind": "thug"},
+			{"lane": 1021.0, "kind": "thug"},
+			{"lane": 945.0, "kind": "thug"},
 		],
 	},
 	{
 		"trigger": 3600.0,
 		"spawns": [
-			{"lane": 735.0, "kind": "thug"},
-			{"lane": 924.0, "kind": "thug"},
-			{"lane": 825.0, "kind": "bruiser"},
+			{"lane": 872.0, "kind": "thug"},
+			{"lane": 1042.0, "kind": "thug"},
+			{"lane": 953.0, "kind": "bruiser"},
 		],
 	},
 	{
 		"trigger": 5700.0,
 		"spawns": [
-			{"lane": 744.0, "kind": "thug"},
-			{"lane": 915.0, "kind": "thug"},
-			{"lane": 825.0, "kind": "bruiser"},
+			{"lane": 880.0, "kind": "thug"},
+			{"lane": 1034.0, "kind": "thug"},
+			{"lane": 953.0, "kind": "bruiser"},
 		],
 	},
 ]
@@ -52,9 +55,9 @@ var GROUPS: Array = []
 
 const BASE_CRATES: Array = [
 	Vector2(1080.0, 918.0),
-	Vector2(3240.0, 714.0),
+	Vector2(3240.0, 853.0),   # was 714 — above the red walkable band
 	Vector2(4680.0, 942.0),
-	Vector2(6150.0, 750.0),
+	Vector2(6150.0, 886.0),   # was 750 — above the red walkable band
 ]
 var crate_positions: Array = []
 

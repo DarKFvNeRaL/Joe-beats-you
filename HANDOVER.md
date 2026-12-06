@@ -223,7 +223,11 @@ Success criteria: enemy groups stream in from the right at triggers
 respawn (full HP, i-frames), WIN at phase 3 (all groups spawned + cleared).
 
 ### 6.6 Depth-lane numbers (1080p)
-- Lane: `y 645 (far) … 966 (near)`; camera fixed at `y 540`
+- Lane: `y 791 (far) … 1080 (near)` — the red walkable zone the user
+  marked on the preview (character must never stand on parallax 2);
+  was 645…966 before the 2nd parallax landed. Enemy spawn lanes and
+  crate y's were remapped proportionally into the band. Camera fixed
+  at `y 540`
 - Stage: **21600 px wide** (7200 × 3, tripled 2026-12-06); camera limits
   0…21600 **always** (no wave locks — single continuous stage); content
   = one 7200 px pattern (3 groups + 4 crates) repeated ×3

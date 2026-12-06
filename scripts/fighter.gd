@@ -26,8 +26,8 @@ const ART_SCRIPT := preload("res://scripts/art/fighter_art.gd")
 @export var move_speed: float = 390.0
 @export var depth_speed: float = 315.0
 @export var body_width: float = 78.0
-@export var lane_top: float = 645.0
-@export var lane_bottom: float = 966.0
+@export var lane_top: float = 791.0
+@export var lane_bottom: float = 1080.0
 @export var bounds_x: Vector2 = Vector2(30.0, 7170.0)
 
 var health: int = 1
