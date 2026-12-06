@@ -114,7 +114,7 @@ func _draw_parallax1(cam_x: float) -> void:
 		return
 	var tw := VIEW_W * 0.85                            # zoomed OUT 15 % (user request)
 	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
-	var y := HORIZON - th - 250.0                      # 250 px up from horizon (40+30+30+20+50+40+30+10 per user)
+	var y := HORIZON - th - 265.0                      # 265 px up from horizon (40+30+30+20+50+40+30+10+15 per user)
 	# This node draws in WORLD coordinates (screen = world - cam + 960), so
 	# the desired screen-space positions must be converted — otherwise the
 	# camera drags the image at full speed and the factor is meaningless
@@ -155,7 +155,7 @@ func _draw_parallax2(cam_x: float) -> void:
 func _draw_parallax3(cam_x: float) -> void:
 	if _px3 == null:
 		return
-	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9           # 2.592x then −10 % (2.333x, user request)
+	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85     # then −15 % (1.983x, user request)
 	var th := tw * float(_px3.get_height()) / float(_px3.get_width())
 	var y := VIEW_H - th                              # bottom-anchored to the screen
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
