@@ -113,7 +113,10 @@ func _draw_parallax1(cam_x: float) -> void:
 	# the desired screen-space positions must be converted — otherwise the
 	# camera drags the image at full speed and the factor is meaningless
 	# (the bug behind "still moving at the same speed").
-	var scroll := fmod(cam_x * 0.05, tw)               # 5 % of camera (= player) speed
+	# Round to an integer world step: a fractional scroll resamples the
+	# panorama every frame while the camera moves (soft crawling background
+	# that competes with the character's crispness).
+	var scroll := fmod(roundf(cam_x * 0.05), tw)       # 5 % of camera (= player) speed
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:

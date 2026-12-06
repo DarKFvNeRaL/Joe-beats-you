@@ -380,9 +380,13 @@ independence/self-drift request is still parked.)
   import with `mipmaps/generate=true` and draw with
   `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (the depth scale 0.90–1.10
   minifies below native density — plain LINEAR aliases every frame),
-  (3) `fighter._update_visual` rounds `position`/jump and `camera_rig`
-  rounds its smoothed transform each frame (`position_smoothing_enabled`
-  stays off — no Camera2D built-in smoothing without snapping after).
+  (3) `fighter._update_visual` rounds `position`/jump, and `camera_rig`
+  follows the player EXACTLY — no lerp: a lerped camera rounded each
+  frame advances in uneven steps, wobbling the character ±1px on screen
+  only while the camera scrolls (user: sharp with still background,
+  blurry/ghosted as soon as the background moves); `position_smoothing_
+  enabled` stays off, and the parallax scroll rounds to an integer world
+  step so the panorama doesn't resample every frame.
   Also load-bearing: `GameState.set_phase` disarms the pause toggle
   (a press that changes phase must not also toggle pause — otherwise
   the game starts already-paused, which silently froze smoke runs).

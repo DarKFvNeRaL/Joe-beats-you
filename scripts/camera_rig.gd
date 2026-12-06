@@ -24,10 +24,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if target != null and is_instance_valid(target):
-		var k := 1.0 - exp(-position_smoothing_speed * delta)
-		position.x = lerpf(position.x, target.position.x, k)
+		# Exact follow — NO lerp. A lerped camera gets rounded to integers
+		# every frame, so it advances in uneven steps while the player
+		# moves evenly: the player's screen position wobbles ±1px and the
+		# character reads as blurry/ghosted the moment the camera scrolls
+		# (user report: sharp with a still background, ghosted as soon as
+		# the background moves). Locked to the already-integer player, the
+		# character never moves in screen space while walking right.
+		position.x = roundf(target.position.x)
 		position.y = 540.0
-		position = position.round()   # pixel-snap (anti-shimmer)
 
 	trauma = maxf(GameState.trauma, 0.0)
 	GameState.trauma = maxf(GameState.trauma - delta * 1.8, 0.0)
