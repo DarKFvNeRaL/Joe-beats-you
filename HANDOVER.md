@@ -131,10 +131,11 @@ depth-lane movement, jump-as-visual-offset, state machine (IDLE/WALK/ATTACK/
 HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · wave director with camera lock zones · HUD + full
-screen-flow (title/pause/game-over/win) · procedural stage (parallax 1 =
-user's looping city panorama `assets/stage/parallax1.png` at factor 0.02,
-raised 20 px off the horizon, neon shops, wet asphalt) & procedural
-fighters · crate props · README.
+screen-flow (title/pause/game-over/win) · procedural stage (currently
+**disabled** — background drawn as solid clear colour; the commented
+code still contains parallax 1 = user's looping panorama
+`assets/stage/parallax1.png` factor 0.02 raised 40 px, neon shops, wet
+asphalt) & procedural fighters · crate props · README.
 
 **Pass 2 — validation:**
 Headless Godot 4.3 import + boot checks, plus a temporary **bot harness**
@@ -303,11 +304,24 @@ already faced right — keep it False (orientation verified by pixel
 comparison against the source, not by eye: near-frontal art is easy to
 misread).
 
-**Difficulty pass (2026-12-05, "game is very hard"):** enemy damage
-`thug_punch 4→3`, `bruiser_smash 9→6`; enemy attack cooldowns initial
-`0.3–0.9→0.6–1.3 s`, per-attack thug `0.9–1.7→1.4–2.3 s`, bruiser
-`1.4–2.4→2.0–3.0 s`; player `max_health 30→38` (`player.gd`). Smoke run
-after: WIN frame 4988, no deaths, HP 38→29 across all three waves.
+**Difficulty passes (2026-12-05, "game is very hard" → "even easier"):**
+- Pass 1: enemy damage `thug_punch 4→3`, `bruiser_smash 9→6`; cooldowns
+  initial `0.3–0.9→0.6–1.3 s`, thug `0.9–1.7→1.4–2.3 s`, bruiser
+  `1.4–2.4→2.0–3.0 s`; player `max_health 30→38`.
+- Pass 2 (same day): damage `3→2` / `6→4`; enemy HP `thug 22→16`,
+  `bruiser 45→32`; cooldowns initial `1.0–1.6 s`, thug `1.8–2.8 s`,
+  bruiser `2.5–3.5 s`; player `max_health 38→46`.
+All values live in `enemy.gd` (ATTACKS + configure + cooldown lines) and
+`player.gd` (`max_health`).
+
+**Background removed entirely (2026-12-05, "remove the entire
+background"):** `stage_art.gd::_draw` is fully commented out — no sky,
+parallax 1, shops, street, or vignette; the scene sits on the solid
+clear colour `#0b0b14` (`project.godot` → `environment/defaults/
+default_clear_color`). Every draw call is kept commented in place for
+restore. (Earlier that day the user had spotted an unidentified
+"shadowing at stage start" and chose to drop the background rather than
+chase it; parallax-1 independence/self-drift request was also parked.)
 
 ---
 

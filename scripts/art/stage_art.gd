@@ -65,20 +65,22 @@ func _px(world_x: float, f: float, cam_x: float) -> float:
 
 
 func _draw() -> void:
-	var cam_x := 960.0
-	if camera != null:
-		cam_x = camera.get_screen_center_position().x
-	_draw_sky(cam_x)
-	_draw_parallax1(cam_x)
-	# Parallax 2/3 (procedural far/mid skylines) disabled: parallax 1's
-	# panorama carries its own skyline, and the old _px() projection culled
-	# both layers off-screen once cam_x exceeded ~1950. Re-enable by
-	# uncommenting if the procedural silhouettes are wanted again.
+	# ENTIRE BACKGROUND REMOVED by request (2026-12-05): no sky, no
+	# parallax 1, no shops, no street, no vignette — the scene sits on the
+	# plain clear colour (#0b0b14, set in project.godot). To restore any
+	# part, uncomment below (parallax 2/3 additionally need the fixed
+	# screen math noted in HANDOVER §9).
+	#var cam_x := 960.0
+	#if camera != null:
+	#	cam_x = camera.get_screen_center_position().x
+	#_draw_sky(cam_x)
+	#_draw_parallax1(cam_x)
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
-	_draw_shops(cam_x)
-	_draw_ground(cam_x)
-	_draw_vignette()
+	#_draw_shops(cam_x)
+	#_draw_ground(cam_x)
+	#_draw_vignette()
+	pass  # required: GDScript rejects comment-only function bodies
 
 
 func _draw_sky(cam_x: float) -> void:

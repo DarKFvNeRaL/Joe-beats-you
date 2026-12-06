@@ -33,7 +33,7 @@ const COMBO: Dictionary = {
 
 func _ready() -> void:
 	team = Team.PLAYER
-	max_health = 38
+	max_health = 46
 	move_speed = 444.0
 	depth_speed = 336.0
 	super._ready()
