@@ -155,13 +155,13 @@ func _draw_parallax2(cam_x: float) -> void:
 func _draw_parallax3(cam_x: float) -> void:
 	if _px3 == null:
 		return
-	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85 * 0.9  # −10 % more (1.785x, user request)
+	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85 * 0.9 * 1.2  # +20 % zoom-in (2.142x, user request)
 	var th := tw * float(_px3.get_height()) / float(_px3.get_width())
 	# Asset = the user's ORIGINAL file, byte-for-byte (no processing, no
 	# blending — standing rule). The file has a transparent tail (rows
 	# 2611-2895 of 2896): anchor by content so the sidewalk stays put.
 	var tail := th * (2896.0 - 2611.0) / 2896.0
-	var y := VIEW_H - th - 140.0 + tail               # content bottom 140 px above screen bottom (30+25+20+25+25+10+5)
+	var y := VIEW_H - th - 143.0 + tail               # content bottom lands on the user's red line (game y≈937)
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw

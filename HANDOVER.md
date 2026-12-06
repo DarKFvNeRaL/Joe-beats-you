@@ -139,7 +139,7 @@ screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
 `assets/stage/parallax1.png` factor 0.05, zoom 0.85×, anchor 265 px
 above horizon; parallax 2 = `assets/stage/parallax2.png` factor 0.10,
 zoom ≈2.00×, −175 px from centre; parallax 3 = `assets/stage/parallax3.png`
-street/shops layer, factor 0.50 (user), zoom ≈1.79×, ORIGINAL file byte-for-byte
+street/shops layer, factor 0.50 (user), zoom ≈2.14×, ORIGINAL file byte-for-byte
 (no processing/blend — standing rule), content-anchored above its transparent
 tail — all integer world steps; procedural sky/shops/street
 vignette still commented out) & procedural fighters · README. (Wooden
