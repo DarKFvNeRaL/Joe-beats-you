@@ -97,14 +97,14 @@ func _draw_sky(cam_x: float) -> void:
 
 ## Parallax 1: the user's panorama, tiled across the whole screen.
 ## Scrolls left at 2 % of camera speed (user-tuned factor) and loops
-## seamlessly; raised 20 px off the horizon per request — the sky
+## seamlessly; raised 40 px off the horizon per request — the sky
 ## gradient stays behind it as a fallback.
 func _draw_parallax1(cam_x: float) -> void:
 	if _px1 == null:
 		return
 	var tw := VIEW_W                                   # one tile fills the view
 	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
-	var y := HORIZON - th - 20.0                       # 20 px up from horizon
+	var y := HORIZON - th - 40.0                       # 40 px up from horizon
 	var scroll := fmod(cam_x * 0.02, tw)
 	var x := -scroll - tw
 	while x < VIEW_W + tw:
