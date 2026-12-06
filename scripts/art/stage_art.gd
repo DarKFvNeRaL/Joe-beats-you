@@ -66,7 +66,8 @@ func _px(world_x: float, f: float, cam_x: float) -> float:
 
 func _draw() -> void:
 	# Background mostly removed by request (2026-12-05): only parallax 1
-	# (user's panorama) is enabled again; sky, shops, street and vignette
+	# (user's panorama, factor 0.002) is enabled again; sky, shops, street
+	# and vignette
 	# stay off — scene sits on the clear colour (#0b0b14, project.godot).
 	# Parallax 2/3 need the fixed screen math noted in HANDOVER §9.
 	var cam_x := 960.0
@@ -96,7 +97,7 @@ func _draw_sky(cam_x: float) -> void:
 
 
 ## Parallax 1: the user's panorama, tiled across the whole screen.
-## Scrolls left at 2 % of camera speed (user-tuned factor) and loops
+## Scrolls left at 0.2 % of camera speed (user-tuned factor 0.002) and loops
 ## seamlessly; raised 40 px off the horizon per request — the sky
 ## gradient stays behind it as a fallback.
 func _draw_parallax1(cam_x: float) -> void:
@@ -105,7 +106,7 @@ func _draw_parallax1(cam_x: float) -> void:
 	var tw := VIEW_W                                   # one tile fills the view
 	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
 	var y := HORIZON - th - 40.0                       # 40 px up from horizon
-	var scroll := fmod(cam_x * 0.02, tw)
+	var scroll := fmod(cam_x * 0.002, tw)
 	var x := -scroll - tw
 	while x < VIEW_W + tw:
 		draw_texture_rect(_px1, Rect2(x, y, tw, th), false)
