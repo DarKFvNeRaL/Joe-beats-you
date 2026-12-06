@@ -2,8 +2,9 @@
 
 A **2.5D side-scrolling beat 'em up** built from scratch with **Godot 4** (GDScript).
 Classic depth-lane gameplay in the spirit of *Streets of Rage* / *Final Fight*: move
-left/right and up/down a walk lane, juggle enemies with combos, and survive three
-enemy waves locked behind the camera. Renders **natively at 1920×1080**.
+left/right and up/down a walk lane, juggle enemies with combos, and push down one
+long street while enemy groups stream in from the right. Renders **natively at
+1920×1080**.
 
 ## Requirements
 
@@ -32,16 +33,18 @@ godot --path .
 - **Depth-lane movement** — `position.y` is logical depth: y-sorted, depth-scaled
   (far = smaller), with a *visual-only* jump offset so jumping never fights the lane axis.
 - **Combat** — startup/active/damage frames per attack, manual hitboxes, juggle
-  immunity while airborne, i-frames, knockback, **hit-stop** and screen shake.
+  immunity while airborne, i-frames, knockback and **hit-stop** (screen shake
+  removed by request).
 - **Player moveset** — jab → hook → upper combo (buffered mid-attack), jump kick,
   and a double-hit special that trades 5 HP for super armor + 360° damage.
 - **Enemy AI** — approach, lane alignment, spacing/back-off, attack cooldowns,
   crowd separation. Two archetypes: `thug` and `bruiser`.
-- **Wave director** — three waves with camera lock zones and bounds clamping;
-  unlock + "GO! >" when the wave is cleared.
-- **Procedural placeholder art** — night street stage (parallax skylines, neon
-  shopfronts, wet asphalt reflections) and blocky fighters are all drawn in code,
-  so the repo has zero binary assets to churn on.
+- **Enemy streaming** — one continuous 21600 px stage; invisible groups
+  (3 per 7200 px segment, ×3) spawn just off the right edge and walk in —
+  no camera locks, no wave banners.
+- **Hybrid art** — real sprite art for the player (idle + 57-frame walk,
+  pipelined by `tools/process_character.py`) and a looping parallax-1
+  panorama; enemies, street and FX are still drawn in code.
 - **HUD** — health, score, lives, foe counter, banners, title / pause /
   game-over / stage-clear screens.
 
@@ -58,10 +61,10 @@ joe-beats-you/
 │   ├── main.tscn            # entry scene
 │   ├── player.tscn  enemy.tscn  hud.tscn
 ├── scripts/
-│   ├── main.gd              # waves, camera locks, game flow
+│   ├── main.gd              # enemy groups, stage pattern, game flow
 │   ├── fighter.gd           # shared movement/combat base class
 │   ├── player.gd  enemy.gd
-│   ├── camera_rig.gd        # follow + limits + shake
+│   ├── camera_rig.gd        # follow + limits (+ unused trauma shake)
 │   ├── art/fighter_art.gd   # procedural character drawing
 │   ├── art/stage_art.gd     # procedural street + parallax
 │   ├── props/crate.gd

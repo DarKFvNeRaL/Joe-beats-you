@@ -13,8 +13,11 @@ A **2.5D side-scrolling beat 'em up** ("Joe Beats You") built from scratch with
 - Depth-lane movement (up/down = depth, y-sorted, depth-scaled sprites)
 - 3-hit punch combo, air kick, HP-cost special with super armor
 - Enemy AI (thug / bruiser) with approach / spacing / cooldown behaviour
-- 3 waves with camera lock zones, HUD, title / pause / game-over / win flow
-- Procedural placeholder art (zero binary assets in git — everything drawn in code)
+- One continuous **21600 px** stage: 9 invisible enemy groups stream in
+  from the right (no camera locks, no wave banners); HUD, title / pause /
+  game-over / win flow
+- Hybrid art: user sprite art (idle + 57-frame walk) + user parallax-1
+  panorama; enemies, stage street and FX still procedural
 - **Native 1920×1080** rendering
 - **Web (HTML5) export** for browser preview
 
@@ -65,7 +68,8 @@ autoload/
 scenes/
   main.tscn  player.tscn  enemy.tscn  hud.tscn
 scripts/
-  main.gd                # waves, camera locks, respawn, game flow
+  main.gd                # enemy groups (right-side stream), stage content
+                         # pattern ×3, respawn, title/game-over/win flow
   fighter.gd             # ALL shared movement/combat logic (base class)
   player.gd              # combo table + input handling
   enemy.gd               # AI + enemy attack table (class_name Enemy)
