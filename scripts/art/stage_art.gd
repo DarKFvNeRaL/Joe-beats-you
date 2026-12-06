@@ -106,11 +106,16 @@ func _draw_parallax1(cam_x: float) -> void:
 	var tw := VIEW_W                                   # one tile fills the view
 	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
 	var y := HORIZON - th - 40.0                       # 40 px up from horizon
-	var scroll := fmod(cam_x * 0.002, tw)
-	var x := -scroll - tw
-	while x < VIEW_W + tw:
-		draw_texture_rect(_px1, Rect2(x, y, tw, th), false)
-		x += tw
+	# This node draws in WORLD coordinates (screen = world - cam + 960), so
+	# the desired screen-space positions must be converted — otherwise the
+	# camera drags the image at full speed and the factor is meaningless
+	# (the bug behind "still moving at the same speed").
+	var scroll := fmod(cam_x * 0.002, tw)              # 0.2 % screen drift
+	var world_off := cam_x - VIEW_W * 0.5
+	var x_screen := -scroll - tw
+	while x_screen < VIEW_W + tw:
+		draw_texture_rect(_px1, Rect2(x_screen + world_off, y, tw, th), false)
+		x_screen += tw
 
 
 func _draw_layer_far(cam_x: float) -> void:
