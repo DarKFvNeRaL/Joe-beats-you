@@ -161,7 +161,7 @@ func _draw_parallax3(cam_x: float) -> void:
 	# blending — standing rule). The file has a transparent tail (rows
 	# 2611-2895 of 2896): anchor by content so the sidewalk stays put.
 	var tail := th * (2896.0 - 2611.0) / 2896.0
-	var y := VIEW_H - th - 75.0 + tail                # content bottom 75 px above screen bottom
+	var y := VIEW_H - th - 100.0 + tail               # content bottom 100 px above screen bottom (30+25+20+25)
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
