@@ -60,4 +60,4 @@ const WALK := [
 	"res://assets/characters/joe/walk/055.png",
 	"res://assets/characters/joe/walk/056.png",
 ]
-const WALK_FPS := 30.0
+const WALK_FPS := 45.0

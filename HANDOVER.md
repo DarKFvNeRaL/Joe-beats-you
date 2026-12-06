@@ -139,7 +139,7 @@ screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
 `assets/stage/parallax1.png` factor 0.05, zoom 0.85×, anchor 170 px
 above horizon; parallax 2 = `assets/stage/parallax2.png` factor 0.10,
 zoom 1.3225×, −100 px from centre; parallax 3 = `assets/stage/parallax3.png`
-street/shops layer, factor 0.20, bottom-anchored so it fills the black
+street/shops layer, factor 0.50 (user), zoom 2.88×, bottom-anchored so it fills the black
 band under the city — all integer world steps; procedural sky/shops/street
 vignette still commented out) & procedural fighters · README. (Wooden
 crates removed at the user's request, 2026-12-06 —
@@ -339,7 +339,7 @@ parallax 1 re-enabled, then parallax 2, then parallax 3 inserted
 layer 2 = user's "2nd parallax loop" neon city, transparent sky so
 layer 1 shows through, factor 0.10 (user set 0.15 then asked for 2×
 layer 1), zoom 1.3225×, −100 px from centre; layer 3 = user's
-"3rd parallax loop" street/shops, factor 0.20 (2× layer 2),
+"3rd parallax loop" street/shops, factor 0.50 (5× layer 2),
 bottom-anchored to fill the black band under the city — asset prepped
 with seam crossfade + transparent-tail crop, downscaled to 2× display;
 all layers snap to integer world steps) — procedural sky, shops,
@@ -376,7 +376,7 @@ independence/self-drift request is still parked.)
   kept in `stage_art.gd` (`_draw_layer_far/_draw_layer_mid`, `_px`) —
   re-enable only with corrected screen math: `screen = world − cam +
   960`. (The user's *texture* parallax 2 — `_draw_parallax2`, factor
-  0.10 — and parallax 3 — `_draw_parallax3`, factor 0.20 — are
+  0.10 — and parallax 3 — `_draw_parallax3`, factor 0.50 — are
   separate and enabled; don't confuse them with the procedural pair.)
 - Hit detection ignores `facing` for the omni special only — fine, but attack
   rects are simple AABBs (no per-limb hitboxes)

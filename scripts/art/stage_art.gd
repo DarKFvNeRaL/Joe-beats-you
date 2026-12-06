@@ -151,14 +151,14 @@ func _draw_parallax2(cam_x: float) -> void:
 ## Parallax 3: the user's street/shops layer — fills the black band under
 ## the neon city (bottom-anchored: its transparent tail was cropped in the
 ## asset prep, so the tile's bottom edge IS the screen bottom). Nearest
-## layer: drawn last (in front of layer 2's base), scroll 0.20 = 2x layer 2.
+## layer: drawn last (in front of layer 2's base), scroll 0.50 = 5x layer 2.
 func _draw_parallax3(cam_x: float) -> void:
 	if _px3 == null:
 		return
 	var tw := VIEW_W * 2.4 * 1.2                       # 2.4x, +20 % more (user request)
 	var th := tw * float(_px3.get_height()) / float(_px3.get_width())
 	var y := VIEW_H - th                              # bottom-anchored to the screen
-	var scroll := fmod(roundf(cam_x * 0.20), tw)       # 20 % of camera speed (2x layer 2)
+	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
