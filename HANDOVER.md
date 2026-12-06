@@ -134,7 +134,8 @@ hit-stop (screen shake on hit removed by request) · wave director with camera l
 screen-flow (title/pause/game-over/win) · procedural stage (currently
 **disabled** — background drawn as solid clear colour; the commented
 code still contains parallax 1 = user's looping panorama
-`assets/stage/parallax1.png` factor 0.003 raised 40 px, neon shops, wet
+`assets/stage/parallax1.png` factor 0.05 (= 5 % of camera/player speed)
+raised 40 px, neon shops, wet
 asphalt) & procedural fighters · crate props · README.
 
 **Pass 2 — validation:**
@@ -316,8 +317,9 @@ All values live in `enemy.gd` (ATTACKS + configure + cooldown lines) and
 
 **Background removed (2026-12-05, "remove the entire background"), then
 parallax 1 re-enabled:** `stage_art.gd::_draw` draws **only parallax 1**
-(user's panorama, factor 0.003 — tuned 0.06→0.02→0.002 after the
-world/screen coordinate fix, then +50 %, raised 40 px) — sky, shops, street and
+(user's panorama, factor 0.05 — tuned 0.06→0.02→0.002 after the
+world/screen coordinate fix, +50 %, then set to 0.05 of camera/player
+speed, raised 40 px) — sky, shops, street and
 vignette stay commented out; the scene sits on the solid clear colour
 `#0b0b14` (`project.godot` → `environment/defaults/
 default_clear_color`). Restore = uncomment the call in `_draw`.

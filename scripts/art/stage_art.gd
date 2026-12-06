@@ -66,7 +66,7 @@ func _px(world_x: float, f: float, cam_x: float) -> float:
 
 func _draw() -> void:
 	# Background mostly removed by request (2026-12-05): only parallax 1
-	# (user's panorama, factor 0.003) is enabled again; sky, shops, street
+	# (user's panorama, factor 0.05) is enabled again; sky, shops, street
 	# and vignette
 	# stay off — scene sits on the clear colour (#0b0b14, project.godot).
 	# Parallax 2/3 need the fixed screen math noted in HANDOVER §9.
@@ -97,7 +97,7 @@ func _draw_sky(cam_x: float) -> void:
 
 
 ## Parallax 1: the user's panorama, tiled across the whole screen.
-## Scrolls left at 0.3 % of camera speed (user-tuned factor 0.003) and loops
+## Scrolls left at 5 % of camera/player speed (user-tuned factor 0.05) and loops
 ## seamlessly; raised 40 px off the horizon per request — the sky
 ## gradient stays behind it as a fallback.
 func _draw_parallax1(cam_x: float) -> void:
@@ -110,7 +110,7 @@ func _draw_parallax1(cam_x: float) -> void:
 	# the desired screen-space positions must be converted — otherwise the
 	# camera drags the image at full speed and the factor is meaningless
 	# (the bug behind "still moving at the same speed").
-	var scroll := fmod(cam_x * 0.003, tw)              # 0.3 % screen drift
+	var scroll := fmod(cam_x * 0.05, tw)               # 5 % of camera (= player) speed
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
