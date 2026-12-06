@@ -7,6 +7,13 @@ extends Node
 var frame := 0
 var reported := false
 var _held: Dictionary = {}
+var _pause_seq := 0      # 0 idle, 1..4 = ON / release / OFF / release
+var _pause_done := false
+
+func _ready() -> void:
+	# The pause exercise freezes the world mid-sequence; this node must
+	# keep running to send the release + second press that unfreeze it.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _press(action: String) -> void:
@@ -33,15 +40,29 @@ func _process(_delta: float) -> void:
 	var phase: int = gs.phase
 	var main = _main()
 
-	# Frame 5: tap pause (starts the game from TITLE; toggles pause in PLAYING).
+	# Start from TITLE with ui_accept — the pause action would race
+	# GameState's pause toggle on the same press edge (that race froze
+	# whole runs: the game started already-paused and this harness,
+	# being pausable, never printed a result).
 	if frame == 5:
-		_press("pause")
+		_press("ui_accept")
 	elif frame == 6:
-		_release("pause")
-	elif frame == 7:
-		_press("pause")
-	elif frame == 8:
-		_release("pause")
+		_release("ui_accept")
+
+	# Pause exercise once PLAYING: press, release, press, release — two
+	# toggles with a release frame between (GameState re-arms only while
+	# released) -> net zero, deterministic.
+	if phase == 1 and frame > 8 and not _pause_done:
+		_pause_seq += 1
+		if _pause_seq == 1:
+			_press("pause")
+		elif _pause_seq == 2:
+			_release("pause")
+		elif _pause_seq == 3:
+			_press("pause")
+		elif _pause_seq >= 4:
+			_release("pause")
+			_pause_done = true
 
 	var foes := 0
 	var px := -1.0

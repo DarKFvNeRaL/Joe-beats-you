@@ -32,6 +32,10 @@ func set_phase(p: Phase) -> void:
 	if phase == p:
 		return
 	phase = p
+	# A press that caused this transition (title -> playing on pause/accept)
+	# must not also toggle pause in the same instant — otherwise the game
+	# starts already-paused. Re-arms on the next released frame.
+	_pause_armed = false
 	phase_changed.emit(p)
 
 

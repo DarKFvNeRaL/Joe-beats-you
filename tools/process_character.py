@@ -137,8 +137,12 @@ def content_bbox(im: Image.Image, alpha_min: int = 40, min_count: int = 4):
 
 
 def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int) -> None:
+    # BOX (area average) for the big minification: LANCZOS rings on the
+    # art's bold outlines and bakes visible ghost halos into the texture,
+    # and an unsharp pass just reintroduces halos (user report:
+    # "shimmering and ghosting") — plain BOX only, no sharpening.
     r = crop.resize((max(1, round(crop.width * scale)),
-                     max(1, round(crop.height * scale))), Image.LANCZOS)
+                     max(1, round(crop.height * scale))), Image.BOX)
     x = cx - r.width // 2
     y = canvas.height - r.height            # feet on the canvas bottom
     canvas.alpha_composite(r, (x, y))

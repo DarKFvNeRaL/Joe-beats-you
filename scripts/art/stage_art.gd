@@ -27,6 +27,9 @@ var _shops: Array = []
 
 func _ready() -> void:
 	_rng.seed = 20261205
+	# Mips for the panorama too (it minifies 2158 -> 1920; plain LINEAR
+	# shimmers on the skyline detail).
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_px1 = load("res://assets/stage/parallax1.png")
 
 	var x := -2100.0

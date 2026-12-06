@@ -367,13 +367,20 @@ independence/self-drift request is still parked.)
 - No CI; validation is the manual headless procedure in §2/§6.5
 - `Engine.time_scale` hitstop freezes *everything* including HUD banner timers
   (acceptable: freezes are 50–90 ms)
-- **Pixel-snap is load-bearing (anti-shimmer):** `fighter._update_visual`
-  rounds `position` and the jump offset, and `camera_rig` does its
-  smoothing *manually* so it can `position.round()` each frame. With
-  `default_texture_filter = linear`, any sub-pixel fighter or camera
-  position resamples the walk sprites every frame → visible shimmer
-  while walking (user bug report). Do not re-enable Camera2D's built-in
-  `position_smoothing_enabled` without snapping afterwards.
+- **Anti-shimmer/anti-ghost recipe (2026-12-05, user bug report
+  "shimmering… ghosting"):** three layers, all load-bearing —
+  (1) the character pipeline's final downscale is `Image.BOX`
+  (LANCZOS rings on the bold outlines = baked ghost halos; no unsharp
+  pass — it reintroduces halos), (2) character + panorama textures
+  import with `mipmaps/generate=true` and draw with
+  `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (the depth scale 0.90–1.10
+  minifies below native density — plain LINEAR aliases every frame),
+  (3) `fighter._update_visual` rounds `position`/jump and `camera_rig`
+  rounds its smoothed transform each frame (`position_smoothing_enabled`
+  stays off — no Camera2D built-in smoothing without snapping after).
+  Also load-bearing: `GameState.set_phase` disarms the pause toggle
+  (a press that changes phase must not also toggle pause — otherwise
+  the game starts already-paused, which silently froze smoke runs).
 
 ## 10. Git history
 
