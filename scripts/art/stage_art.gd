@@ -65,22 +65,20 @@ func _px(world_x: float, f: float, cam_x: float) -> float:
 
 
 func _draw() -> void:
-	# ENTIRE BACKGROUND REMOVED by request (2026-12-05): no sky, no
-	# parallax 1, no shops, no street, no vignette — the scene sits on the
-	# plain clear colour (#0b0b14, set in project.godot). To restore any
-	# part, uncomment below (parallax 2/3 additionally need the fixed
-	# screen math noted in HANDOVER §9).
-	#var cam_x := 960.0
-	#if camera != null:
-	#	cam_x = camera.get_screen_center_position().x
+	# Background mostly removed by request (2026-12-05): only parallax 1
+	# (user's panorama) is enabled again; sky, shops, street and vignette
+	# stay off — scene sits on the clear colour (#0b0b14, project.godot).
+	# Parallax 2/3 need the fixed screen math noted in HANDOVER §9.
+	var cam_x := 960.0
+	if camera != null:
+		cam_x = camera.get_screen_center_position().x
 	#_draw_sky(cam_x)
-	#_draw_parallax1(cam_x)
+	_draw_parallax1(cam_x)
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
 	#_draw_shops(cam_x)
 	#_draw_ground(cam_x)
 	#_draw_vignette()
-	pass  # required: GDScript rejects comment-only function bodies
 
 
 func _draw_sky(cam_x: float) -> void:

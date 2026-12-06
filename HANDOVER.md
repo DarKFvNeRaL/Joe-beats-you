@@ -314,14 +314,16 @@ misread).
 All values live in `enemy.gd` (ATTACKS + configure + cooldown lines) and
 `player.gd` (`max_health`).
 
-**Background removed entirely (2026-12-05, "remove the entire
-background"):** `stage_art.gd::_draw` is fully commented out — no sky,
-parallax 1, shops, street, or vignette; the scene sits on the solid
-clear colour `#0b0b14` (`project.godot` → `environment/defaults/
-default_clear_color`). Every draw call is kept commented in place for
-restore. (Earlier that day the user had spotted an unidentified
-"shadowing at stage start" and chose to drop the background rather than
-chase it; parallax-1 independence/self-drift request was also parked.)
+**Background removed (2026-12-05, "remove the entire background"), then
+parallax 1 re-enabled:** `stage_art.gd::_draw` draws **only parallax 1**
+(user's panorama, factor 0.02, raised 40 px) — sky, shops, street and
+vignette stay commented out; the scene sits on the solid clear colour
+`#0b0b14` (`project.godot` → `environment/defaults/
+default_clear_color`). Restore = uncomment the call in `_draw`.
+(Earlier that day the user had spotted an unidentified "shadowing at
+stage start" and chose to drop the background rather than chase it —
+it may return now that the panorama is back; the parallax-1
+independence/self-drift request is still parked.)
 
 ---
 
