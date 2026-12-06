@@ -22,6 +22,7 @@ var _rng := RandomNumberGenerator.new()
 var _px1: Texture2D   # parallax 1: user's looping city panorama
 var _px2: Texture2D   # parallax 2: user's neon city layer (transparent sky)
 var _px3: Texture2D   # parallax 3: user's street/shops layer (fills the black band)
+var _px4: Texture2D   # parallax 4: user's road strip (bottom band, foreground)
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_px1 = load("res://assets/stage/parallax1.png")
 	_px2 = load("res://assets/stage/parallax2.png")
 	_px3 = load("res://assets/stage/parallax3.png")
+	_px4 = load("res://assets/stage/parallax4.png")
 
 	var x := -2100.0
 	while x < 13200.0:
@@ -84,6 +86,7 @@ func _draw() -> void:
 	_draw_parallax1(cam_x)
 	_draw_parallax2(cam_x)
 	_draw_parallax3(cam_x)
+	_draw_parallax4(cam_x)
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
 	#_draw_shops(cam_x)
@@ -167,6 +170,26 @@ func _draw_parallax3(cam_x: float) -> void:
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
 		draw_texture_rect(_px3, Rect2(x_screen + world_off, y, tw, th), false)
+		x_screen += tw
+
+
+func _draw_parallax4(cam_x: float) -> void:
+	if _px4 == null:
+		return
+	# Native 1:1: the user's file is 3243x270 — road pixels map straight
+	# to screen pixels. Content = rows 58-232; the 37 transparent rows
+	# below it are skipped so the road bottom lands on the screen edge
+	# (content fills game y 905-1080 = the user's red band). Asset is
+	# byte-for-byte (no processing — standing rule); scroll factor matches
+	# parallax 3.
+	var tw := float(_px4.get_width())
+	var th := float(_px4.get_height())
+	var y := VIEW_H - th + 37.0
+	var scroll := fmod(roundf(cam_x * 0.50), tw)       # same as parallax 3
+	var world_off := cam_x - VIEW_W * 0.5
+	var x_screen := -scroll - tw
+	while x_screen < VIEW_W + tw:
+		draw_texture_rect(_px4, Rect2(x_screen + world_off, y, tw, th), false)
 		x_screen += tw
 
 

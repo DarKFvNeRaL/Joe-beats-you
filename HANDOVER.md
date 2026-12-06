@@ -141,7 +141,9 @@ above horizon; parallax 2 = `assets/stage/parallax2.png` factor 0.10,
 zoom ≈2.00×, −175 px from centre; parallax 3 = `assets/stage/parallax3.png`
 street/shops layer, factor 0.50 (user), zoom ≈2.14×, ORIGINAL file byte-for-byte
 (no processing/blend — standing rule), content-anchored above its transparent
-tail — all integer world steps; procedural sky/shops/street
+tail; parallax 4 = `assets/stage/parallax4.png` road strip, factor 0.50 (same
+as 3), native 1:1 (3243×270), content-bottom on the screen edge (fills game
+y 905-1080), byte-for-byte — all integer world steps; procedural sky/shops/street
 vignette still commented out) & procedural fighters · README. (Wooden
 crates removed at the user's request, 2026-12-06 —
 `scripts/props/crate.gd` deleted.)
@@ -342,7 +344,9 @@ layer 1 shows through, factor 0.10 (user set 0.15 then asked for 2×
 layer 1), zoom ≈2.00×, −175 px from centre; layer 3 = user's
 "3rd parallax loop" street/shops, factor 0.50 (5× layer 2),
 content-anchored above its transparent tail — asset is the user's
-ORIGINAL file byte-for-byte (no blend/downscale — user rule);
+ORIGINAL file byte-for-byte (no blend/downscale — user rule); layer 4 =
+user's road strip `parallax4.png`, factor 0.50, native 1:1, content on
+the screen bottom edge, also byte-for-byte;
 all layers snap to integer world steps) — procedural sky, shops,
 street and vignette stay commented out; the scene sits on the solid clear colour
 `#0b0b14` (`project.godot` → `environment/defaults/
