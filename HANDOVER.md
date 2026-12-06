@@ -370,8 +370,13 @@ independence/self-drift request is still parked.)
 - **Anti-shimmer/anti-ghost recipe (2026-12-05, user bug report
   "shimmering… ghosting"):** three layers, all load-bearing —
   (1) the character pipeline's final downscale is `Image.BOX`
-  (LANCZOS rings on the bold outlines = baked ghost halos; no unsharp
-  pass — it reintroduces halos), (2) character + panorama textures
+  (LANCZOS rings on the bold outlines = baked ghost halos), and the
+  walk frames get an unsharp pass at FULL resolution *before* that
+  downscale — the uploaded animation is inherently softer art than the
+  idle illustration (user: "character blurs when I start walking"), and
+  pre-sharpening lets BOX average the overshoot into edge contrast;
+  a POST-downscale unsharp remains banned (it reintroduces halos), (2)
+  character + panorama textures
   import with `mipmaps/generate=true` and draw with
   `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (the depth scale 0.90–1.10
   minifies below native density — plain LINEAR aliases every frame),

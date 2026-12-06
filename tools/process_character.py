@@ -33,7 +33,7 @@ Design notes:
 import os
 import sys
 
-from PIL import Image
+from PIL import Image, ImageFilter
 import numpy as np
 from scipy import ndimage
 
@@ -136,13 +136,21 @@ def content_bbox(im: Image.Image, alpha_min: int = 40, min_count: int = 4):
     return int(xs[0]), int(ys[0]), int(xs[-1]) + 1, int(ys[-1]) + 1
 
 
-def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int) -> None:
+def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
+          sharpen_pct: float = 0.0) -> None:
     # BOX (area average) for the big minification: LANCZOS rings on the
-    # art's bold outlines and bakes visible ghost halos into the texture,
-    # and an unsharp pass just reintroduces halos (user report:
-    # "shimmering and ghosting") — plain BOX only, no sharpening.
-    r = crop.resize((max(1, round(crop.width * scale)),
-                     max(1, round(crop.height * scale))), Image.BOX)
+    # art's bold outlines and bakes visible ghost halos into the texture.
+    # A POST-downscale unsharp also reintroduces halos ("ghosting").
+    # But the uploaded walk frames are inherently softer art than the idle
+    # illustration ("character blurs when I start walking") — for those,
+    # sharpen at FULL resolution first: the BOX downscale then averages
+    # the overshoot into edge contrast instead of visible halo lines.
+    src = crop
+    if sharpen_pct > 0.0:
+        src = crop.filter(ImageFilter.UnsharpMask(
+            radius=2.0, percent=int(sharpen_pct), threshold=2))
+    r = src.resize((max(1, round(crop.width * scale)),
+                    max(1, round(crop.height * scale))), Image.BOX)
     x = cx - r.width // 2
     y = canvas.height - r.height            # feet on the canvas bottom
     canvas.alpha_composite(r, (x, y))
@@ -209,7 +217,7 @@ def main() -> int:
 
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        paste(c, crop, s_walk, cw // 2)
+        paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0)
         c.save(os.path.join(OUT_ROOT, "walk", f"{i:03d}.png"), optimize=True)
 
     # --- generate the frame-path holder script ---
