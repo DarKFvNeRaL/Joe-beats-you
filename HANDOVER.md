@@ -139,10 +139,8 @@ screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
 `assets/stage/parallax1.png` factor 0.05, zoom 0.85×, anchor 170 px
 above horizon; parallax 2 = `assets/stage/parallax2.png` factor 0.10,
 zoom 1.3225×, −100 px from centre; parallax 3 = `assets/stage/parallax3.png`
-street/shops layer, factor 0.20, zoom 5× (user request), bottom-anchored
-so it fills the black band under the city — asset kept at FULL source
-resolution (8432×1941) so the 5× draw stays near-1:1 — all integer
-world steps; procedural sky/shops/street
+street/shops layer, factor 0.20, bottom-anchored so it fills the black
+band under the city — all integer world steps; procedural sky/shops/street
 vignette still commented out) & procedural fighters · README. (Wooden
 crates removed at the user's request, 2026-12-06 —
 `scripts/props/crate.gd` deleted.)
@@ -342,10 +340,9 @@ layer 2 = user's "2nd parallax loop" neon city, transparent sky so
 layer 1 shows through, factor 0.10 (user set 0.15 then asked for 2×
 layer 1), zoom 1.3225×, −100 px from centre; layer 3 = user's
 "3rd parallax loop" street/shops, factor 0.20 (2× layer 2),
-bottom-anchored to fill the black band under the city, zoom 5× — asset
-prepped with seam crossfade + transparent-tail crop and kept at FULL
-source resolution (8432×1941) so the 5× draw stays near-1:1; all layers
-snap to integer world steps) — procedural sky, shops,
+bottom-anchored to fill the black band under the city — asset prepped
+with seam crossfade + transparent-tail crop, downscaled to 2× display;
+all layers snap to integer world steps) — procedural sky, shops,
 street and vignette stay commented out; the scene sits on the solid clear colour
 `#0b0b14` (`project.godot` → `environment/defaults/
 default_clear_color`). Restore = uncomment the call in `_draw`.
