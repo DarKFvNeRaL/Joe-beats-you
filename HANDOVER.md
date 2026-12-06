@@ -16,8 +16,8 @@ A **2.5D side-scrolling beat 'em up** ("Joe Beats You") built from scratch with
 - One continuous **21600 px** stage: 9 invisible enemy groups stream in
   from the right (no camera locks, no wave banners); HUD, title / pause /
   game-over / win flow
-- Hybrid art: user sprite art (idle + 57-frame walk) + user parallax-1
-  and parallax-2 panoramas; enemies, stage street and FX still procedural
+- Hybrid art: user sprite art (idle + 57-frame walk) + user parallax-1,
+  -2 and -3 panoramas; enemies, stage street and FX still procedural
 - **Native 1920×1080** rendering
 - **Web (HTML5) export** for browser preview
 
@@ -75,7 +75,7 @@ scripts/
   enemy.gd               # AI + enemy attack table (class_name Enemy)
   camera_rig.gd          # follow + limits + trauma shake
   art/fighter_art.gd     # PROCEDURAL character drawing (to be replaced — §7)
-  art/stage_art.gd       # procedural night street + parallax 1+2 (1080p coords)
+  art/stage_art.gd       # procedural night street + parallax 1+2+3 (1080p coords)
   ui/hud.gd              # health/score/lives/banners/overlays (Control._draw)
 ```
 
@@ -136,11 +136,14 @@ HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · streamed enemy groups on one continuous stage (no locks/banners) · HUD + full
 screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
-`assets/stage/parallax1.png` factor 0.05, parallax 2 =
-`assets/stage/parallax2.png` factor 0.15, zoom 1.3225x — raised 70 px (L1) / 50 px (L2) off the
-horizon, integer world steps; sky, neon shops, wet asphalt still
-commented out) & procedural fighters · README. (Wooden crates removed
-at the user's request, 2026-12-06 — `scripts/props/crate.gd` deleted.)
+`assets/stage/parallax1.png` factor 0.05, zoom 0.85×, anchor 170 px
+above horizon; parallax 2 = `assets/stage/parallax2.png` factor 0.10,
+zoom 1.3225×, −100 px from centre; parallax 3 = `assets/stage/parallax3.png`
+street/shops layer, factor 0.20, bottom-anchored so it fills the black
+band under the city — all integer world steps; procedural sky/shops/street
+vignette still commented out) & procedural fighters · README. (Wooden
+crates removed at the user's request, 2026-12-06 —
+`scripts/props/crate.gd` deleted.)
 
 **Pass 2 — validation:**
 Headless Godot 4.3 import + boot checks, plus a temporary **bot harness**
@@ -330,15 +333,17 @@ All values live in `enemy.gd` (ATTACKS + configure + cooldown lines) and
 `player.gd` (`max_health`).
 
 **Background removed (2026-12-05, "remove the entire background"), then
-parallax 1 re-enabled, then parallax 2 inserted (2026-12-06):**
-`stage_art.gd::_draw` draws **parallax 1 + parallax 2** (layer 1 =
-user's panorama, factor 0.05 — tuned 0.06→0.02→0.002 after the
-world/screen coordinate fix, +50 %, then set to 0.05 of camera/player
-speed, raised 40 px; layer 2 = user's "2nd parallax loop" neon city,
-transparent sky so layer 1 shows through, same slot/anchor, factor
-0.15 = 3× layer 1 for depth, seam crossfixed in-asset for a clean
-loop) — sky, shops, street and
-vignette stay commented out; the scene sits on the solid clear colour
+parallax 1 re-enabled, then parallax 2, then parallax 3 inserted
+(2026-12-06):** `stage_art.gd::_draw` draws **parallax 1 + 2 + 3**
+(layer 1 = user's panorama, factor 0.05, zoom 0.85×, raised 170 px;
+layer 2 = user's "2nd parallax loop" neon city, transparent sky so
+layer 1 shows through, factor 0.10 (user set 0.15 then asked for 2×
+layer 1), zoom 1.3225×, −100 px from centre; layer 3 = user's
+"3rd parallax loop" street/shops, factor 0.20 (2× layer 2),
+bottom-anchored to fill the black band under the city — asset prepped
+with seam crossfade + transparent-tail crop, downscaled to 2× display;
+all layers snap to integer world steps) — procedural sky, shops,
+street and vignette stay commented out; the scene sits on the solid clear colour
 `#0b0b14` (`project.godot` → `environment/defaults/
 default_clear_color`). Restore = uncomment the call in `_draw`.
 (Earlier that day the user had spotted an unidentified "shadowing at
@@ -371,7 +376,8 @@ independence/self-drift request is still parked.)
   kept in `stage_art.gd` (`_draw_layer_far/_draw_layer_mid`, `_px`) —
   re-enable only with corrected screen math: `screen = world − cam +
   960`. (The user's *texture* parallax 2 — `_draw_parallax2`, factor
-  0.15 — is separate and enabled; don't confuse the two.)
+  0.10 — and parallax 3 — `_draw_parallax3`, factor 0.20 — are
+  separate and enabled; don't confuse them with the procedural pair.)
 - Hit detection ignores `facing` for the omni special only — fine, but attack
   rects are simple AABBs (no per-limb hitboxes)
 - No CI; validation is the manual headless procedure in §2/§6.5

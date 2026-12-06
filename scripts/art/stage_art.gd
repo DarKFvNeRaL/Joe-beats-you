@@ -21,6 +21,7 @@ const NEON_COLORS := [
 var _rng := RandomNumberGenerator.new()
 var _px1: Texture2D   # parallax 1: user's looping city panorama
 var _px2: Texture2D   # parallax 2: user's neon city layer (transparent sky)
+var _px3: Texture2D   # parallax 3: user's street/shops layer (fills the black band)
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -33,6 +34,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_px1 = load("res://assets/stage/parallax1.png")
 	_px2 = load("res://assets/stage/parallax2.png")
+	_px3 = load("res://assets/stage/parallax3.png")
 
 	var x := -2100.0
 	while x < 13200.0:
@@ -81,6 +83,7 @@ func _draw() -> void:
 	#_draw_sky(cam_x)
 	_draw_parallax1(cam_x)
 	_draw_parallax2(cam_x)
+	_draw_parallax3(cam_x)
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
 	#_draw_shops(cam_x)
@@ -142,6 +145,24 @@ func _draw_parallax2(cam_x: float) -> void:
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
 		draw_texture_rect(_px2, Rect2(x_screen + world_off, y, tw, th), false)
+		x_screen += tw
+
+
+## Parallax 3: the user's street/shops layer — fills the black band under
+## the neon city (bottom-anchored: its transparent tail was cropped in the
+## asset prep, so the tile's bottom edge IS the screen bottom). Nearest
+## layer: drawn last (in front of layer 2's base), scroll 0.20 = 2x layer 2.
+func _draw_parallax3(cam_x: float) -> void:
+	if _px3 == null:
+		return
+	var tw := VIEW_W
+	var th := tw * float(_px3.get_height()) / float(_px3.get_width())
+	var y := VIEW_H - th                              # bottom-anchored to the screen
+	var scroll := fmod(roundf(cam_x * 0.20), tw)       # 20 % of camera speed (2x layer 2)
+	var world_off := cam_x - VIEW_W * 0.5
+	var x_screen := -scroll - tw
+	while x_screen < VIEW_W + tw:
+		draw_texture_rect(_px3, Rect2(x_screen + world_off, y, tw, th), false)
 		x_screen += tw
 
 
