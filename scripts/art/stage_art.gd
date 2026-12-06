@@ -137,7 +137,7 @@ func _draw_parallax1(cam_x: float) -> void:
 func _draw_parallax2(cam_x: float) -> void:
 	if _px2 == null:
 		return
-	var tw := VIEW_W * 1.15 * 1.15 * 1.35 * 1.15 * 1.2 * 0.9  # +20 % then −10 % (2.217x, user request)
+	var tw := VIEW_W * 1.15 * 1.15 * 1.35 * 1.15 * 1.2 * 0.9 * 0.9  # −10 % again (1.996x, user request)
 	var th := tw * float(_px2.get_height()) / float(_px2.get_width())
 	var y := (VIEW_H - th) * 0.5 - 175.0               # centred, raised 175 px total (20+30+50+15+40+20 per user)
 	var scroll := fmod(roundf(cam_x * 0.10), tw)       # 10 % of camera speed (2x layer 1, user request)
@@ -155,9 +155,13 @@ func _draw_parallax2(cam_x: float) -> void:
 func _draw_parallax3(cam_x: float) -> void:
 	if _px3 == null:
 		return
-	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85     # then −15 % (1.983x, user request)
+	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85 * 0.9  # −10 % more (1.785x, user request)
 	var th := tw * float(_px3.get_height()) / float(_px3.get_width())
-	var y := VIEW_H - th - 75.0                       # bottom-anchored, lifted 75 px (30+25+20 per user)
+	# Asset = the user's ORIGINAL file, byte-for-byte (no processing, no
+	# blending — standing rule). The file has a transparent tail (rows
+	# 2611-2895 of 2896): anchor by content so the sidewalk stays put.
+	var tail := th * (2896.0 - 2611.0) / 2896.0
+	var y := VIEW_H - th - 75.0 + tail                # content bottom 75 px above screen bottom
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
