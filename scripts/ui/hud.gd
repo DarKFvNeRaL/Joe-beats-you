@@ -107,7 +107,9 @@ func _draw_lives(font: Font) -> void:
 
 
 func _draw_foes(font: Font) -> void:
-	if main == null or not main.get("wave_active"):
+	# Shown whenever enemies are present (groups stream in invisibly —
+	# this counter must not read as a wave announcement).
+	if main == null or int(main.get("enemies_alive")) <= 0:
 		return
 	var txt := "FOES " + str(main.get("enemies_alive"))
 	draw_string(font, Vector2(1410, 132), txt, HORIZONTAL_ALIGNMENT_RIGHT, 480, 39, Color(0, 0, 0, 0.7))

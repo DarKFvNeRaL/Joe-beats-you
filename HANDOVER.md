@@ -104,7 +104,7 @@ scripts/
 | Combo damage/reach/knockback/timings | `player.gd` → `COMBO` dict |
 | Enemy stats & attacks | `enemy.gd` → `configure()` + `ATTACKS` dict |
 | Enemy AI feel (range, cooldown, alignment) | `enemy.gd` → `aggro_range`, `preferred_range`, thresholds |
-| Waves: triggers, camera locks, spawns | `main.gd` → `WAVES` |
+| Enemy groups: triggers, composition, right-side spawn | `main.gd` → `GROUPS` |
 | Stage length / lane bounds | `main.gd` → `STAGE_WIDTH`, `LANE_TOP/BOTTOM` |
 | Jump height / airtime | `fighter.gd` → `JUMP_GRAVITY` (2940) + `player.gd` → `jump_velocity` (990) |
 | Depth scaling range | `fighter.gd` → `lerpf(0.90, 1.10, depth_n)` |
@@ -130,7 +130,7 @@ project scaffold · autoloads (input/state/hitstop) · `Fighter` base with
 depth-lane movement, jump-as-visual-offset, state machine (IDLE/WALK/ATTACK/
 HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
-hit-stop (screen shake on hit removed by request) · wave director with camera lock zones · HUD + full
+hit-stop (screen shake on hit removed by request) · streamed enemy groups on one continuous stage (no locks/banners) · HUD + full
 screen-flow (title/pause/game-over/win) · procedural stage (currently
 **disabled** — background drawn as solid clear colour; the commented
 code still contains parallax 1 = user's looping panorama
@@ -213,12 +213,14 @@ Bot gotchas (learned the hard way — the game was fine, the bot was wrong):
   inverting this makes Joe walk away and punch backwards (0 score, slow deaths).
 - Hold input via `Input.action_press/release` only (§2 gotcha), and log to a
   file — piping Godot through `head` SIGPIPEs the run.
-Success criteria: waves spawn at triggers (x = 1260 / 3600 / 5700), camera
-locks/unlocks, death→respawn (full HP, i-frames), WIN at phase 3.
+Success criteria: enemy groups stream in from the right at triggers
+(x = 1260 / 3600 / 5700) with **no camera locks or banners**, death→
+respawn (full HP, i-frames), WIN at phase 3 (all groups spawned + cleared).
 
 ### 6.6 Depth-lane numbers (1080p)
 - Lane: `y 645 (far) … 966 (near)`; camera fixed at `y 540`
-- Stage: 7200 px wide; camera limits 0…7200; wave locks [0,3000] [3000,5250] [5250,7200]
+- Stage: 7200 px wide; camera limits 0…7200 **always** (no wave locks —
+  single continuous stage since 2026-12-06)
 - Player sprite box: **141×220 px** (`base_scale = 1`, pre-scaled art);
   procedural enemies: body height ≈ 132 px (44 design units × 3, `base_scale = 3`)
 - Depth scale 0.90 (far) → 1.10 (near); bruiser `size_mult = 1.28`
