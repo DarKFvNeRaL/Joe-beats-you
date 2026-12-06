@@ -67,7 +67,6 @@ joe-beats-you/
 │   ├── camera_rig.gd        # follow + limits (+ unused trauma shake)
 │   ├── art/fighter_art.gd   # procedural character drawing
 │   ├── art/stage_art.gd     # procedural street + parallax
-│   ├── props/crate.gd
 │   └── ui/hud.gd
 ```
 

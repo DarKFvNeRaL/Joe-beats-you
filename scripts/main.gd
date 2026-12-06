@@ -10,15 +10,15 @@ const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const STAGE_ART := preload("res://scripts/art/stage_art.gd")
 const CAMERA_RIG := preload("res://scripts/camera_rig.gd")
-const CRATE := preload("res://scripts/props/crate.gd")
 
 const STAGE_WIDTH := 21600.0   # tripled 2026-12-06 (was 7200)
 const STAGE_SEG := 7200.0      # one content segment; the pattern repeats
 const STAGE_COPIES := 3        # segments in the stage
-## Walkable band = the red zone the user marked on the preview (2026-12-06):
-## feet stay between game y 791 (red top edge) and 1080 (screen bottom) so
-## the character can never stand on top of parallax 2.
-const LANE_TOP := 791.0
+## Walkable band = the red zone the user marked on the preview (2026-12-06,
+## second marking): feet stay between game y 828 (red top edge, measured
+## via HUD calibration of image-4) and 1080 (screen bottom) so the
+## character can never stand on top of parallax 2.
+const LANE_TOP := 828.0
 const LANE_BOTTOM := 1080.0
 
 ## Invisible pacing groups: spawn when the player crosses `trigger`;
@@ -29,37 +29,29 @@ const BASE_GROUPS: Array = [
 	{
 		"trigger": 1260.0,
 		"spawns": [
-			{"lane": 886.0, "kind": "thug"},
-			{"lane": 1021.0, "kind": "thug"},
-			{"lane": 945.0, "kind": "thug"},
+			{"lane": 911.0, "kind": "thug"},
+			{"lane": 1029.0, "kind": "thug"},
+			{"lane": 962.0, "kind": "thug"},
 		],
 	},
 	{
 		"trigger": 3600.0,
 		"spawns": [
-			{"lane": 872.0, "kind": "thug"},
-			{"lane": 1042.0, "kind": "thug"},
-			{"lane": 953.0, "kind": "bruiser"},
+			{"lane": 899.0, "kind": "thug"},
+			{"lane": 1047.0, "kind": "thug"},
+			{"lane": 969.0, "kind": "bruiser"},
 		],
 	},
 	{
 		"trigger": 5700.0,
 		"spawns": [
-			{"lane": 880.0, "kind": "thug"},
-			{"lane": 1034.0, "kind": "thug"},
-			{"lane": 953.0, "kind": "bruiser"},
+			{"lane": 906.0, "kind": "thug"},
+			{"lane": 1040.0, "kind": "thug"},
+			{"lane": 969.0, "kind": "bruiser"},
 		],
 	},
 ]
 var GROUPS: Array = []
-
-const BASE_CRATES: Array = [
-	Vector2(1080.0, 918.0),
-	Vector2(3240.0, 853.0),   # was 714 — above the red walkable band
-	Vector2(4680.0, 942.0),
-	Vector2(6150.0, 886.0),   # was 750 — above the red walkable band
-]
-var crate_positions: Array = []
 
 var player: Fighter
 var camera: Camera2D
@@ -82,8 +74,6 @@ func _ready() -> void:
 			var g2: Dictionary = (g as Dictionary).duplicate(true)
 			g2["trigger"] = float(g2["trigger"]) + off
 			GROUPS.append(g2)
-		for pos in BASE_CRATES:
-			crate_positions.append((pos as Vector2) + Vector2(off, 0.0))
 
 	var stage := STAGE_ART.new()
 	stage.name = "Stage"
@@ -96,11 +86,6 @@ func _ready() -> void:
 	world.name = "World"
 	world.y_sort_enabled = true
 	add_child(world)
-
-	for pos in crate_positions:
-		var c := CRATE.new()
-		c.position = pos
-		world.add_child(c)
 
 	camera = CAMERA_RIG.new()
 	camera.name = "Camera"
@@ -116,7 +101,7 @@ func _ready() -> void:
 	player.lane_top = LANE_TOP
 	player.lane_bottom = LANE_BOTTOM
 	player.bounds_x = Vector2(30.0, STAGE_WIDTH - 30.0)
-	player.position = Vector2(360.0, 825.0)
+	player.position = Vector2(360.0, 828.0)
 	player.died.connect(_on_player_died)
 	world.add_child(player)
 
@@ -199,5 +184,5 @@ func _try_respawn() -> void:
 	if GameState.phase != GameState.Phase.PLAYING or player == null or not player.dead:
 		return
 	var x: float = clampf(camera.get_screen_center_position().x, 180.0, STAGE_WIDTH - 180.0)
-	player.revive(Vector2(x, 825.0))
+	player.revive(Vector2(x, 828.0))
 	hud.banner("BACK IN THE FIGHT!", 1.0)

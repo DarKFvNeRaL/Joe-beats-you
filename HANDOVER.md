@@ -76,7 +76,6 @@ scripts/
   camera_rig.gd          # follow + limits + trauma shake
   art/fighter_art.gd     # PROCEDURAL character drawing (to be replaced — §7)
   art/stage_art.gd       # procedural night street + parallax 1+2 (1080p coords)
-  props/crate.gd         # y-sorted crate prop
   ui/hud.gd              # health/score/lives/banners/overlays (Control._draw)
 ```
 
@@ -98,8 +97,9 @@ scripts/
    tests in (x, lane_y) space during each attack's active window. Fighters
    have `collision_layer = 0 / mask = 0` — body-body collision is intentionally
    disabled; arena bounds are clamps (`bounds_x`, `lane_top/lane_bottom`).
-5. **Y-sort:** fighters/crates are direct children of `world`
+5. **Y-sort:** fighters are direct children of `world`
    (`y_sort_enabled`). Props must be **direct children** to sort individually.
+   (Wooden crates were removed entirely at the user's request, 2026-12-06.)
 
 ### Data to tweak (balance / content)
 
@@ -137,9 +137,10 @@ special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · streamed enemy groups on one continuous stage (no locks/banners) · HUD + full
 screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
 `assets/stage/parallax1.png` factor 0.05, parallax 2 =
-`assets/stage/parallax2.png` factor 0.15 — both raised 40 px off the
+`assets/stage/parallax2.png` factor 0.15, zoom 1.3225x — raised 70 px (L1) / 50 px (L2) off the
 horizon, integer world steps; sky, neon shops, wet asphalt still
-commented out) & procedural fighters · crate props · README.
+commented out) & procedural fighters · README. (Wooden crates removed
+at the user's request, 2026-12-06 — `scripts/props/crate.gd` deleted.)
 
 **Pass 2 — validation:**
 Headless Godot 4.3 import + boot checks, plus a temporary **bot harness**
@@ -151,7 +152,7 @@ validation; see §6.5 to recreate.)
 **Pass 3 — native 1080p refactor:**
 All spatial constants ×3 (lanes, stage 7200 px, waves, hitbox reaches,
 knockback velocities, jump physics 2940/990, HUD layout + font sizes, stage
-art, camera limits/shake/smoothing, crate). Timings & damage untouched.
+art, camera limits/shake/smoothing). Timings & damage untouched.
 Verified by re-running the bot playthrough → WIN, 0 errors.
 
 **Pass 4 — web export:**
@@ -223,14 +224,15 @@ Success criteria: enemy groups stream in from the right at triggers
 respawn (full HP, i-frames), WIN at phase 3 (all groups spawned + cleared).
 
 ### 6.6 Depth-lane numbers (1080p)
-- Lane: `y 791 (far) … 1080 (near)` — the red walkable zone the user
-  marked on the preview (character must never stand on parallax 2);
-  was 645…966 before the 2nd parallax landed. Enemy spawn lanes and
-  crate y's were remapped proportionally into the band. Camera fixed
-  at `y 540`
+- Lane: `y 828 (far) … 1080 (near)` — the red walkable zone the user
+  marked on the preview (second marking, image-4: top edge measured at
+  game y 828 via HUD calibration; character must never stand on
+  parallax 2). Was 645…966, then 791…1080. Enemy spawn lanes were
+  remapped proportionally into the band each time. Player start/revive
+  y = 828 (on the line). Camera fixed at `y 540`
 - Stage: **21600 px wide** (7200 × 3, tripled 2026-12-06); camera limits
   0…21600 **always** (no wave locks — single continuous stage); content
-  = one 7200 px pattern (3 groups + 4 crates) repeated ×3
+  = one 7200 px pattern (3 groups) repeated ×3
 - Player sprite box: **141×220 px** (`base_scale = 1`, pre-scaled art);
   procedural enemies: body height ≈ 132 px (44 design units × 3, `base_scale = 3`)
 - Depth scale 0.90 (far) → 1.10 (near); bruiser `size_mult = 1.28`
