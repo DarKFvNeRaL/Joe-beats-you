@@ -132,8 +132,9 @@ HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · wave director with camera lock zones · HUD + full
 screen-flow (title/pause/game-over/win) · procedural stage (parallax 1 =
-user's looping city panorama `assets/stage/parallax1.png` at factor 0.06,
-neon shops, wet asphalt) & procedural fighters · crate props · README.
+user's looping city panorama `assets/stage/parallax1.png` at factor 0.02,
+raised 20 px off the horizon, neon shops, wet asphalt) & procedural
+fighters · crate props · README.
 
 **Pass 2 — validation:**
 Headless Godot 4.3 import + boot checks, plus a temporary **bot harness**
