@@ -134,7 +134,7 @@ func _draw_parallax1(cam_x: float) -> void:
 func _draw_parallax2(cam_x: float) -> void:
 	if _px2 == null:
 		return
-	var tw := VIEW_W
+	var tw := VIEW_W * 1.15                            # zoomed in 15 % (user request)
 	var th := tw * float(_px2.get_height()) / float(_px2.get_width())
 	var y := (VIEW_H - th) * 0.5 - 20.0                # centred, then raised 20 px (user request)
 	var scroll := fmod(roundf(cam_x * 0.15), tw)       # 15 % of camera speed
