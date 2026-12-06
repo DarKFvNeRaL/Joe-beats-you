@@ -136,13 +136,13 @@ HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · streamed enemy groups on one continuous stage (no locks/banners) · HUD + full
 screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
-`assets/stage/parallax1.png` factor 0.05, zoom 0.85×, anchor 265 px
+`assets/stage/parallax1.png` factor 0.05, zoom 0.935×, anchor 265 px
 above horizon; parallax 2 = `assets/stage/parallax2.png` factor 0.10,
-zoom ≈2.00×, −175 px from centre; parallax 3 = `assets/stage/parallax3.png`
-street/shops layer, factor 0.50 (user), zoom ≈2.14×, ORIGINAL file byte-for-byte
+zoom ≈2.20×, −205 px from centre; parallax 3 = `assets/stage/parallax3.png`
+street/shops layer, factor 0.50 (user), zoom ≈2.36×, ORIGINAL file byte-for-byte
 (no processing/blend — standing rule), content-anchored above its transparent
 tail; parallax 4 = `assets/stage/parallax4.png` road strip, factor 0.50 (same
-as 3), native 1:1 (3243×270), content-bottom on the screen edge (fills game
+as 3), native ×1.10 (3243×270), content-bottom on the screen edge (fills game
 y 905-1080), byte-for-byte — all integer world steps; procedural sky/shops/street
 vignette still commented out) & procedural fighters · README. (Wooden
 crates removed at the user's request, 2026-12-06 —
@@ -338,14 +338,14 @@ All values live in `enemy.gd` (ATTACKS + configure + cooldown lines) and
 **Background removed (2026-12-05, "remove the entire background"), then
 parallax 1 re-enabled, then parallax 2, then parallax 3 inserted
 (2026-12-06):** `stage_art.gd::_draw` draws **parallax 1 + 2 + 3**
-(layer 1 = user's panorama, factor 0.05, zoom 0.85×, raised 265 px;
+(layer 1 = user's panorama, factor 0.05, zoom 0.935×, raised 265 px;
 layer 2 = user's "2nd parallax loop" neon city, transparent sky so
 layer 1 shows through, factor 0.10 (user set 0.15 then asked for 2×
-layer 1), zoom ≈2.00×, −175 px from centre; layer 3 = user's
+layer 1), zoom ≈2.20×, −205 px from centre; layer 3 = user's
 "3rd parallax loop" street/shops, factor 0.50 (5× layer 2),
 content-anchored above its transparent tail — asset is the user's
 ORIGINAL file byte-for-byte (no blend/downscale — user rule); layer 4 =
-user's road strip `parallax4.png`, factor 0.50, native 1:1, content on
+user's road strip `parallax4.png`, factor 0.50, native ×1.10, content on
 the screen bottom edge, also byte-for-byte;
 all layers snap to integer world steps) — procedural sky, shops,
 street and vignette stay commented out; the scene sits on the solid clear colour

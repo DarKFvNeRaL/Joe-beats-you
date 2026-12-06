@@ -115,7 +115,7 @@ func _draw_sky(cam_x: float) -> void:
 func _draw_parallax1(cam_x: float) -> void:
 	if _px1 == null:
 		return
-	var tw := VIEW_W * 0.85                            # zoomed OUT 15 % (user request)
+	var tw := VIEW_W * 0.85 * 1.1                      # +10 % all-layers zoom (0.935x, user request)
 	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
 	var y := HORIZON - th - 265.0                      # 265 px up from horizon (40+30+30+20+50+40+30+10+15 per user)
 	# This node draws in WORLD coordinates (screen = world - cam + 960), so
@@ -140,7 +140,7 @@ func _draw_parallax1(cam_x: float) -> void:
 func _draw_parallax2(cam_x: float) -> void:
 	if _px2 == null:
 		return
-	var tw := VIEW_W * 1.15 * 1.15 * 1.35 * 1.15 * 1.2 * 0.9 * 0.9  # −10 % again (1.996x, user request)
+	var tw := VIEW_W * 1.15 * 1.15 * 1.35 * 1.15 * 1.2 * 0.9 * 0.9 * 1.1  # +10 % all-layers (2.196x)
 	var th := tw * float(_px2.get_height()) / float(_px2.get_width())
 	var y := (VIEW_H - th) * 0.5 - 205.0               # centred, raised 205 px total (20+30+50+15+40+20+20+10 per user)
 	var scroll := fmod(roundf(cam_x * 0.10), tw)       # 10 % of camera speed (2x layer 1, user request)
@@ -158,7 +158,7 @@ func _draw_parallax2(cam_x: float) -> void:
 func _draw_parallax3(cam_x: float) -> void:
 	if _px3 == null:
 		return
-	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85 * 0.9 * 1.2  # +20 % zoom-in (2.142x, user request)
+	var tw := VIEW_W * 2.4 * 1.2 * 0.9 * 0.9 * 0.85 * 0.9 * 1.2 * 1.1  # +10 % all-layers (2.356x)
 	var th := tw * float(_px3.get_height()) / float(_px3.get_width())
 	# Asset = the user's ORIGINAL file, byte-for-byte (no processing, no
 	# blending — standing rule). The file has a transparent tail (rows
@@ -182,9 +182,10 @@ func _draw_parallax4(cam_x: float) -> void:
 	# (content fills game y 905-1080 = the user's red band). Asset is
 	# byte-for-byte (no processing — standing rule); scroll factor matches
 	# parallax 3.
-	var tw := float(_px4.get_width())
-	var th := float(_px4.get_height())
-	var y := VIEW_H - th + 37.0
+	var tw := float(_px4.get_width()) * 1.1            # +10 % all-layers zoom (placement kept)
+	var th := tw * float(_px4.get_height()) / float(_px4.get_width())
+	var tail := th * (270.0 - 233.0) / 270.0           # transparent rows below content
+	var y := VIEW_H - th + tail                        # content bottom stays on the screen edge
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # same as parallax 3
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
