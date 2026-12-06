@@ -367,6 +367,13 @@ independence/self-drift request is still parked.)
 - No CI; validation is the manual headless procedure in §2/§6.5
 - `Engine.time_scale` hitstop freezes *everything* including HUD banner timers
   (acceptable: freezes are 50–90 ms)
+- **Pixel-snap is load-bearing (anti-shimmer):** `fighter._update_visual`
+  rounds `position` and the jump offset, and `camera_rig` does its
+  smoothing *manually* so it can `position.round()` each frame. With
+  `default_texture_filter = linear`, any sub-pixel fighter or camera
+  position resamples the walk sprites every frame → visible shimmer
+  while walking (user bug report). Do not re-enable Camera2D's built-in
+  `position_smoothing_enabled` without snapping afterwards.
 
 ## 10. Git history
 

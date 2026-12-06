@@ -303,7 +303,11 @@ func revive(at_position: Vector2) -> void:
 func _update_visual() -> void:
 	if art == null:
 		return
-	art.position.y = -jump_height
+	# Pixel-snap (anti-shimmer): with linear texture filtering, sub-pixel
+	# positions resample the sprite differently every frame while moving.
+	position.x = roundf(position.x)
+	position.y = roundf(position.y)
+	art.position.y = -roundf(jump_height)
 	art.facing = facing
 	art.moving = state == State.WALK
 	art.hurt = state == State.HURT

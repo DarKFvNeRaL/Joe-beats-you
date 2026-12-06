@@ -8,7 +8,11 @@ var trauma := 0.0
 
 
 func _ready() -> void:
-	position_smoothing_enabled = true
+	# Smoothing is done manually in _process (same 1-exp(-speed*dt) curve)
+	# so the result can be pixel-snapped: the built-in smoothing leaves a
+	# fractional camera transform every frame, which resamples the
+	# linear-filtered player sprite and makes it shimmer while walking.
+	position_smoothing_enabled = false
 	position_smoothing_speed = 21.0
 	limit_left = 0
 	limit_right = 21600   # main overrides with STAGE_WIDTH after add_child
@@ -20,8 +24,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if target != null and is_instance_valid(target):
-		position.x = target.position.x
+		var k := 1.0 - exp(-position_smoothing_speed * delta)
+		position.x = lerpf(position.x, target.position.x, k)
 		position.y = 540.0
+		position = position.round()   # pixel-snap (anti-shimmer)
 
 	trauma = maxf(GameState.trauma, 0.0)
 	GameState.trauma = maxf(GameState.trauma - delta * 1.8, 0.0)
