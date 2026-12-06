@@ -109,7 +109,7 @@ func _draw_sky(cam_x: float) -> void:
 func _draw_parallax1(cam_x: float) -> void:
 	if _px1 == null:
 		return
-	var tw := VIEW_W                                   # one tile fills the view
+	var tw := VIEW_W * 0.85                            # zoomed OUT 15 % (user request)
 	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
 	var y := HORIZON - th - 70.0                       # 70 px up from horizon (was 40, +30 per user)
 	# This node draws in WORLD coordinates (screen = world - cam + 960), so
@@ -136,7 +136,7 @@ func _draw_parallax2(cam_x: float) -> void:
 		return
 	var tw := VIEW_W * 1.15 * 1.15                      # 15 % again on top of the first 15 % (1.3225x total)
 	var th := tw * float(_px2.get_height()) / float(_px2.get_width())
-	var y := (VIEW_H - th) * 0.5 - 50.0                # centred, raised 50 px total (20 + 30 per user)
+	var y := (VIEW_H - th) * 0.5 - 100.0               # centred, raised 100 px total (20+30+50 per user)
 	var scroll := fmod(roundf(cam_x * 0.15), tw)       # 15 % of camera speed
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
