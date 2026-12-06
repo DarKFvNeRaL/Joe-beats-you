@@ -136,7 +136,7 @@ func _draw_parallax2(cam_x: float) -> void:
 		return
 	var tw := VIEW_W
 	var th := tw * float(_px2.get_height()) / float(_px2.get_width())
-	var y := HORIZON - th - 40.0                       # same anchor as layer 1
+	var y := (VIEW_H - th) * 0.5                       # centred on screen (user request)
 	var scroll := fmod(roundf(cam_x * 0.15), tw)       # 15 % of camera speed
 	var world_off := cam_x - VIEW_W * 0.5
 	var x_screen := -scroll - tw
