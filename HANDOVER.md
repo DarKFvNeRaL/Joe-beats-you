@@ -17,7 +17,7 @@ A **2.5D side-scrolling beat 'em up** ("Joe Beats You") built from scratch with
   from the right (no camera locks, no wave banners); HUD, title / pause /
   game-over / win flow
 - Hybrid art: user sprite art (idle + 57-frame walk) + user parallax-1
-  panorama; enemies, stage street and FX still procedural
+  and parallax-2 panoramas; enemies, stage street and FX still procedural
 - **Native 1920×1080** rendering
 - **Web (HTML5) export** for browser preview
 
@@ -75,7 +75,7 @@ scripts/
   enemy.gd               # AI + enemy attack table (class_name Enemy)
   camera_rig.gd          # follow + limits + trauma shake
   art/fighter_art.gd     # PROCEDURAL character drawing (to be replaced — §7)
-  art/stage_art.gd       # procedural night street + parallax 1 (1080p coords)
+  art/stage_art.gd       # procedural night street + parallax 1+2 (1080p coords)
   props/crate.gd         # y-sorted crate prop
   ui/hud.gd              # health/score/lives/banners/overlays (Control._draw)
 ```
@@ -135,12 +135,11 @@ depth-lane movement, jump-as-visual-offset, state machine (IDLE/WALK/ATTACK/
 HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · streamed enemy groups on one continuous stage (no locks/banners) · HUD + full
-screen-flow (title/pause/game-over/win) · procedural stage (currently
-**disabled** — background drawn as solid clear colour; the commented
-code still contains parallax 1 = user's looping panorama
-`assets/stage/parallax1.png` factor 0.05 (= 5 % of camera/player speed)
-raised 40 px, neon shops, wet
-asphalt) & procedural fighters · crate props · README.
+screen-flow (title/pause/game-over/win) · stage art (parallax 1 =
+`assets/stage/parallax1.png` factor 0.05, parallax 2 =
+`assets/stage/parallax2.png` factor 0.15 — both raised 40 px off the
+horizon, integer world steps; sky, neon shops, wet asphalt still
+commented out) & procedural fighters · crate props · README.
 
 **Pass 2 — validation:**
 Headless Godot 4.3 import + boot checks, plus a temporary **bot harness**
@@ -325,10 +324,14 @@ All values live in `enemy.gd` (ATTACKS + configure + cooldown lines) and
 `player.gd` (`max_health`).
 
 **Background removed (2026-12-05, "remove the entire background"), then
-parallax 1 re-enabled:** `stage_art.gd::_draw` draws **only parallax 1**
-(user's panorama, factor 0.05 — tuned 0.06→0.02→0.002 after the
+parallax 1 re-enabled, then parallax 2 inserted (2026-12-06):**
+`stage_art.gd::_draw` draws **parallax 1 + parallax 2** (layer 1 =
+user's panorama, factor 0.05 — tuned 0.06→0.02→0.002 after the
 world/screen coordinate fix, +50 %, then set to 0.05 of camera/player
-speed, raised 40 px) — sky, shops, street and
+speed, raised 40 px; layer 2 = user's "2nd parallax loop" neon city,
+transparent sky so layer 1 shows through, same slot/anchor, factor
+0.15 = 3× layer 1 for depth, seam crossfixed in-asset for a clean
+loop) — sky, shops, street and
 vignette stay commented out; the scene sits on the solid clear colour
 `#0b0b14` (`project.godot` → `environment/defaults/
 default_clear_color`). Restore = uncomment the call in `_draw`.
@@ -356,12 +359,13 @@ independence/self-drift request is still parked.)
 - Balance untested against human players
 - `stage_art.gd` redraws the whole screen every frame (fine at this scale;
   batch into textures if the stage grows)
-- Parallax 2/3 (procedural far/mid skylines) are **disabled**: the old
+- Parallax 2/3 *procedural* far/mid skylines are **disabled**: the old
   `_px()` projection (`f·world + (1−f)·cam`) put them off-screen once
-  `cam_x > ~1950` (they silently vanished after the first wave), and
-  parallax 1's panorama now carries its own skyline. Code kept in
-  `stage_art.gd` (`_draw_layer_far/_draw_layer_mid`, `_px`) — re-enable
-  only with corrected screen math: `screen = world − cam + 960`.
+  `cam_x > ~1950` (they silently vanished after the first wave). Code
+  kept in `stage_art.gd` (`_draw_layer_far/_draw_layer_mid`, `_px`) —
+  re-enable only with corrected screen math: `screen = world − cam +
+  960`. (The user's *texture* parallax 2 — `_draw_parallax2`, factor
+  0.15 — is separate and enabled; don't confuse the two.)
 - Hit detection ignores `facing` for the omni special only — fine, but attack
   rects are simple AABBs (no per-limb hitboxes)
 - No CI; validation is the manual headless procedure in §2/§6.5

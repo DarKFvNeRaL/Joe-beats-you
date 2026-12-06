@@ -20,6 +20,7 @@ const NEON_COLORS := [
 
 var _rng := RandomNumberGenerator.new()
 var _px1: Texture2D   # parallax 1: user's looping city panorama
+var _px2: Texture2D   # parallax 2: user's neon city layer (transparent sky)
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -31,6 +32,7 @@ func _ready() -> void:
 	# shimmers on the skyline detail).
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_px1 = load("res://assets/stage/parallax1.png")
+	_px2 = load("res://assets/stage/parallax2.png")
 
 	var x := -2100.0
 	while x < 13200.0:
@@ -78,6 +80,7 @@ func _draw() -> void:
 		cam_x = camera.get_screen_center_position().x
 	#_draw_sky(cam_x)
 	_draw_parallax1(cam_x)
+	_draw_parallax2(cam_x)
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
 	#_draw_shops(cam_x)
@@ -121,6 +124,24 @@ func _draw_parallax1(cam_x: float) -> void:
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
 		draw_texture_rect(_px1, Rect2(x_screen + world_off, y, tw, th), false)
+		x_screen += tw
+
+
+## Parallax 2: the user's neon-city layer (transparent sky, so parallax 1
+## shows through above its skyline). Same slot and tile width as layer 1
+## but scrolls at 0.15 (3x layer 1) for depth — integer world steps like
+## layer 1, so it never resamples while the camera moves.
+func _draw_parallax2(cam_x: float) -> void:
+	if _px2 == null:
+		return
+	var tw := VIEW_W
+	var th := tw * float(_px2.get_height()) / float(_px2.get_width())
+	var y := HORIZON - th - 40.0                       # same anchor as layer 1
+	var scroll := fmod(roundf(cam_x * 0.15), tw)       # 15 % of camera speed
+	var world_off := cam_x - VIEW_W * 0.5
+	var x_screen := -scroll - tw
+	while x_screen < VIEW_W + tw:
+		draw_texture_rect(_px2, Rect2(x_screen + world_off, y, tw, th), false)
 		x_screen += tw
 
 
