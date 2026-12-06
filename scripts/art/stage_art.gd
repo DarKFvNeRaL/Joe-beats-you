@@ -1,7 +1,7 @@
 extends Node2D
 ## Night-street stage drawn procedurally at native 1920×1080:
-## gradient sky, parallax skylines, neon shopfronts, sidewalk with
-## paving, wet asphalt reflections, vignette.
+## gradient sky, parallax 1 (user's looping city panorama), neon
+## shopfronts, sidewalk with paving, wet asphalt reflections, vignette.
 
 var camera: Camera2D
 var lane_top := 645.0
@@ -19,7 +19,7 @@ const NEON_COLORS := [
 ]
 
 var _rng := RandomNumberGenerator.new()
-var _stars: Array = []
+var _px1: Texture2D   # parallax 1: user's looping city panorama
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -27,14 +27,7 @@ var _shops: Array = []
 
 func _ready() -> void:
 	_rng.seed = 20261205
-
-	for i in range(90):
-		_stars.append({
-			"x": _rng.randf_range(-2700.0, 11400.0),
-			"y": _rng.randf_range(9.0, 285.0),
-			"b": _rng.randf_range(0.25, 0.95),
-			"p": _rng.randf_range(0.0, TAU),
-		})
+	_px1 = load("res://assets/stage/parallax1.png")
 
 	var x := -2100.0
 	while x < 13200.0:
@@ -76,9 +69,13 @@ func _draw() -> void:
 	if camera != null:
 		cam_x = camera.get_screen_center_position().x
 	_draw_sky(cam_x)
-	_draw_stars(cam_x)
-	_draw_layer_far(cam_x)
-	_draw_layer_mid(cam_x)
+	_draw_parallax1(cam_x)
+	# Parallax 2/3 (procedural far/mid skylines) disabled: parallax 1's
+	# panorama carries its own skyline, and the old _px() projection culled
+	# both layers off-screen once cam_x exceeded ~1950. Re-enable by
+	# uncommenting if the procedural silhouettes are wanted again.
+	#_draw_layer_far(cam_x)
+	#_draw_layer_mid(cam_x)
 	_draw_shops(cam_x)
 	_draw_ground(cam_x)
 	_draw_vignette()
@@ -98,14 +95,21 @@ func _draw_sky(cam_x: float) -> void:
 		draw_rect(Rect2(left, HORIZON * t0, band_w, HORIZON / float(bands) + 3.0), col)
 
 
-func _draw_stars(cam_x: float) -> void:
-	var tw := Time.get_ticks_msec() * 0.001
-	for s in _stars:
-		var x := _px(float(s["x"]), 0.06, cam_x)
-		if x < -60.0 or x > VIEW_W + 60.0:
-			continue
-		var b: float = float(s["b"]) * (0.7 + 0.3 * sin(tw * 2.0 + float(s["p"])))
-		draw_rect(Rect2(x, float(s["y"]), 6.0, 6.0), Color(1.0, 1.0, 1.0, b))
+## Parallax 1: the user's panorama, tiled across the whole screen.
+## Scrolls left at 6 % of camera speed (the layer's original factor) and
+## loops seamlessly; bottom edge sits on the horizon so the sky gradient
+## stays behind it as a fallback.
+func _draw_parallax1(cam_x: float) -> void:
+	if _px1 == null:
+		return
+	var tw := VIEW_W                                   # one tile fills the view
+	var th := tw * float(_px1.get_height()) / float(_px1.get_width())
+	var y := HORIZON - th                              # bottom on the horizon
+	var scroll := fmod(cam_x * 0.06, tw)
+	var x := -scroll - tw
+	while x < VIEW_W + tw:
+		draw_texture_rect(_px1, Rect2(x, y, tw, th), false)
+		x += tw
 
 
 func _draw_layer_far(cam_x: float) -> void:

@@ -71,7 +71,7 @@ scripts/
   enemy.gd               # AI + enemy attack table (class_name Enemy)
   camera_rig.gd          # follow + limits + trauma shake
   art/fighter_art.gd     # PROCEDURAL character drawing (to be replaced — §7)
-  art/stage_art.gd       # procedural night street + parallax (1080p coords)
+  art/stage_art.gd       # procedural night street + parallax 1 (1080p coords)
   props/crate.gd         # y-sorted crate prop
   ui/hud.gd              # health/score/lives/banners/overlays (Control._draw)
 ```
@@ -131,7 +131,8 @@ depth-lane movement, jump-as-visual-offset, state machine (IDLE/WALK/ATTACK/
 HURT/DEAD) · player combo (jab→hook→upper buffered mid-attack), air kick,
 special · enemy AI with separation · manual hitboxes + i-frames + knockback ·
 hit-stop (screen shake on hit removed by request) · wave director with camera lock zones · HUD + full
-screen-flow (title/pause/game-over/win) · procedural stage (parallax skylines,
+screen-flow (title/pause/game-over/win) · procedural stage (parallax 1 =
+user's looping city panorama `assets/stage/parallax1.png` at factor 0.06,
 neon shops, wet asphalt) & procedural fighters · crate props · README.
 
 **Pass 2 — validation:**
@@ -326,6 +327,12 @@ after: WIN frame 4988, no deaths, HP 38→29 across all three waves.
 - Balance untested against human players
 - `stage_art.gd` redraws the whole screen every frame (fine at this scale;
   batch into textures if the stage grows)
+- Parallax 2/3 (procedural far/mid skylines) are **disabled**: the old
+  `_px()` projection (`f·world + (1−f)·cam`) put them off-screen once
+  `cam_x > ~1950` (they silently vanished after the first wave), and
+  parallax 1's panorama now carries its own skyline. Code kept in
+  `stage_art.gd` (`_draw_layer_far/_draw_layer_mid`, `_px`) — re-enable
+  only with corrected screen math: `screen = world − cam + 960`.
 - Hit detection ignores `facing` for the omni special only — fine, but attack
   rects are simple AABBs (no per-limb hitboxes)
 - No CI; validation is the manual headless procedure in §2/§6.5
