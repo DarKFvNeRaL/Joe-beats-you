@@ -337,16 +337,16 @@ func _draw_box_fx(cam_x: float) -> void:
 	var world_off := cam_x - VIEW_W * 0.5
 	var row_scale := _th3 / 2896.0
 	# --- drifting shadows on the marked facade (drawn first, under the glow) ---
-	var box_c := 0.6258                    # centre fx of the marked column
+	var box_c := 0.5933                    # centre fx of the devil's column (image-10 box)
 	for i in range(2):
 		var speed := 7.0 + float(i) * 4.0  # 7s / 11s drift periods
 		var phase := 0.0 if i == 0 else 2.4
-		var fx := box_c + 0.0055 * sin(_t * TAU / speed + phase)
-		var a := 0.20 + 0.06 * sin(_t * TAU / 5.0 + phase)
-		var row := 1650.0 + float(i) * 300.0
+		var fx := box_c + 0.006 * sin(_t * TAU / speed + phase)
+		var a := 0.24 + 0.07 * sin(_t * TAU / 5.0 + phase)
+		var row := 1920.0 + float(i) * 200.0
 		var cy := _y3 + row * row_scale
-		var w := 170.0
-		var h := 330.0
+		var w := 140.0
+		var h := 200.0
 		var cx := fmod(world_off - _s3 + fx * _tw3, _tw3)
 		if cx < 0.0:
 			cx += _tw3
@@ -358,9 +358,9 @@ func _draw_box_fx(cam_x: float) -> void:
 					Color(0, 0, 0, a))
 	# --- glow on the devil neon (on top of the shadows) ---
 	var pulse := 0.5 + 0.5 * sin(_t * TAU / 3.0)
-	var ga := 0.10 + 0.07 * pulse
-	var gw := 300.0
-	var gh := 300.0
+	var ga := 0.18 + 0.10 * pulse
+	var gw := 340.0
+	var gh := 340.0
 	var gcy := _y3 + 0.5266 * _th3
 	var gcx := fmod(world_off - _s3 + 0.5951 * _tw3, _tw3)
 	if gcx < 0.0:
@@ -370,7 +370,7 @@ func _draw_box_fx(cam_x: float) -> void:
 		if x + gw * 0.5 < 0.0 or x - gw * 0.5 > float(VIEW_W):
 			continue
 		draw_texture_rect(_glow_tex, Rect2(x - gw * 0.5, gcy - gh * 0.5, gw, gh), false,
-				Color(1.0, 0.32, 0.72, ga))
+				Color(1.0, 0.45, 0.80, ga))
 
 
 func _draw_vignette() -> void:
