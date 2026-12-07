@@ -88,6 +88,10 @@ func _process(_delta: float) -> void:
 		if nearest != null:
 			if absf(nearest_dx) > 120.0:
 				# nearest_dx = player.x - foe.x: positive => foe is LEFT.
+				# Out of range: walk in, do NOT punch — a jab press restarts
+				# the attack (by design), so punching from here would lock
+				# the bot in place forever.
+				_release("attack")
 				if nearest_dx > 0.0:
 					_press("move_left")
 					_release("move_right")
@@ -97,10 +101,10 @@ func _process(_delta: float) -> void:
 			else:
 				_release("move_right")
 				_release("move_left")
-			if frame % 8 == 0:
-				_press("attack")
-			elif frame % 8 == 1:
-				_release("attack")
+				if frame % 8 == 0:
+					_press("attack")
+				elif frame % 8 == 1:
+					_release("attack")
 		else:
 			_release("attack")
 			_release("move_left")
