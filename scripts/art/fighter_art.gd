@@ -12,6 +12,12 @@ extends Node2D
 
 const FRAMES := preload("res://scripts/art/joe_frames.gd")
 
+# Idle contact shadow: the character's own silhouette squashed onto the
+# ground under the stance (not a plain ellipse).
+const SHADOW_SQUASH := 0.18   # silhouette height -> flat ground smear
+const SHADOW_ALPHA := 0.494   # 0.38 x 1.3 — user asked +30% opacity
+const SHADOW_LIFT := 4.0      # slight south bleed past the sole line
+
 var fighter
 var kind := "thug":
 	set(value):
@@ -34,6 +40,7 @@ var anim_time := 0.0
 
 # sprite mode
 var _sprite: Sprite2D
+var _shadow_tex: Texture2D
 var _shader_mat: ShaderMaterial
 var _idle_tex: Texture2D
 var _walk: Array = []
@@ -147,16 +154,24 @@ func _palette() -> Dictionary:
 
 func _draw() -> void:
 	if kind == "player":
-		# Contact blob while idle — planted at the feet, independent of
-		# any sprite motion. The stance is wide AND asymmetric (back boot
-		# ~[-80,-59], front boot ~[+16,+31] from the origin), so the blob
-		# is centered on the stance midpoint (-24.5) with radius 60 to
-		# embrace BOTH feet, mirrored when Joe faces left.
+		# Idle contact shadow: Joe's OWN silhouette (shadow.png) squashed
+		# flat under his stance — leg-spread wide at the boots, head and
+		# guard compressed to the north — at 0.494 opacity (+30% over the
+		# old ellipse), mirrored with facing. Bottom edge sits 4px south
+		# of the sole line so it bleeds slightly past both boots.
 		if not moving and not attacking:
-			var fx := 1.0 if facing == 1 else -1.0
-			draw_set_transform(Vector2(-24.5 * fx, -4.0), 0.0, Vector2(fx, 0.35))
-			draw_circle(Vector2.ZERO, 60.0, Color(0.0, 0.0, 0.0, 0.38))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if _shadow_tex == null:
+				_shadow_tex = load("res://assets/characters/joe/shadow.png")
+			if _shadow_tex != null:
+				var fx := 1.0 if facing == 1 else -1.0
+				var sw := float(_shadow_tex.get_width())
+				var sh := float(_shadow_tex.get_height()) * SHADOW_SQUASH
+				draw_set_transform(Vector2(0.0, SHADOW_LIFT), 0.0,
+						Vector2(fx, 1.0))
+				draw_texture_rect(_shadow_tex,
+						Rect2(Vector2(-sw * 0.5, -sh), Vector2(sw, sh)),
+						false, Color(1.0, 1.0, 1.0, SHADOW_ALPHA))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if fighter == null:
 		return

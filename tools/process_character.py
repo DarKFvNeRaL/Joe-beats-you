@@ -361,6 +361,17 @@ def main() -> int:
     # in this exact coordinate space, skin pixels only.
     skin_target = _head_skin_mean(np.array(idle_canvas).astype(float))
 
+    # Character-shaped idle contact shadow (user: "don't make it so
+    # basic — give it some shape according to the character"): the idle
+    # silhouette, pure black, Gaussian-softened. fighter_art squashes
+    # it flat onto the ground under the stance (SHADOW_SQUASH) and
+    # applies SHADOW_ALPHA (0.38 x 1.3 = 0.494).
+    sil = np.array(idle_canvas).copy()
+    sil[..., 0:3] = 0
+    Image.fromarray(sil, "RGBA").filter(
+        ImageFilter.GaussianBlur(2.0)).save(
+        os.path.join(OUT_ROOT, "shadow.png"), optimize=True)
+
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0, x_mult=WALK_FAT)
