@@ -25,6 +25,12 @@ uniform float sky_tint : hint_range(0.0, 1.0) = 0.30;
 uniform float contrast : hint_range(0.8, 1.4) = 1.07;
 uniform float facing = 1.0;
 
+// Sprite stacking: darkened copies of the sprite offset toward its
+// back (texture left = the art's back, constant under flip_h) build an
+// extruded "thickness" wall behind the fighter.
+uniform int stack_layers : hint_range(0, 8) = 5;
+uniform float stack_shade : hint_range(0.0, 0.5) = 0.18;
+
 varying vec4 v_modulate;
 
 void vertex() {
@@ -74,5 +80,26 @@ void fragment() {
 	col += vec3(0.45, 0.62, 1.0) * edge * rim_amt * 0.5;
 
 	col = (col - 0.5) * contrast + 0.5;
-	COLOR = vec4(clamp(col, 0.0, 1.0), a) * v_modulate;
+	col = clamp(col, 0.0, 1.0);
+
+	// --- sprite stacking (premultiplied): main sprite first, then each
+	// farther layer added UNDER the accumulated result, so the order is
+	// main > layer1 > ... > layerN. Sampling UV + i px displaces the
+	// content toward texture-left = the character's back. ---
+	vec4 acc = vec4(col * a, a);
+	for (int i = 1; i <= 8; i++) {
+		if (i > stack_layers) {
+			break;
+		}
+		vec2 suv = UV + vec2(float(i) * TEXTURE_PIXEL_SIZE.x, 0.0);
+		if (suv.x > 1.0) {
+			break;   // never clamp past the right edge (fist-at-edge frames)
+		}
+		vec4 s = texture(TEXTURE, suv);
+		s.rgb *= max(1.0 - stack_shade * float(i), 0.0);
+		vec4 pm = vec4(s.rgb * s.a, s.a);
+		acc = acc + pm * (1.0 - acc.a);
+	}
+	float oa = max(acc.a, 1e-4);
+	COLOR = vec4(acc.rgb / oa, acc.a) * v_modulate;
 }

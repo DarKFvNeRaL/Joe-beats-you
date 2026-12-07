@@ -229,6 +229,17 @@ def main() -> int:
             jab_crops = [j.crop(junion) for j in jabs]
             print(f"jab: {len(jab_crops)} frames union bbox={junion}")
 
+    # --- NEW idle pose = jab frame 1, run through the exact same
+    #     crop/scale/sharpen path as the jab set: identical palette,
+    #     the baked floor shadow comes along, and the output is
+    #     byte-identical to jab/000.png (the old illustration was a
+    #     brighter palette with no shadow). Falls back to
+    #     animations/joe/idle.png when the jab folder is missing. ---
+    idle_from_jab = bool(jab_crops)
+    if idle_from_jab:
+        idle_crop = jab_crops[0]
+        print("idle: NEW pose = jab frame 1 (same crop/scale/palette/shadow)")
+
     # --- per-source scale: each render maps its own union box to
     #     TARGET_H, then EVERY set shares ONE canvas width so the
     #     sprite anchor and on-screen size are identical across
@@ -253,8 +264,12 @@ def main() -> int:
             os.remove(os.path.join(OUT_ROOT, "walk", f))
 
     idle_canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-    paste(idle_canvas, idle_crop, s_idle, cw // 2,
-          sharpen_pct=IDLE_SHARPEN_PCT, sharpen_radius=IDLE_SHARPEN_RADIUS)
+    if idle_from_jab:
+        # Same params as the jab pass -> byte-identical to jab/000.png.
+        paste(idle_canvas, idle_crop, s_idle, cw // 2, sharpen_pct=140.0)
+    else:
+        paste(idle_canvas, idle_crop, s_idle, cw // 2,
+              sharpen_pct=IDLE_SHARPEN_PCT, sharpen_radius=IDLE_SHARPEN_RADIUS)
     idle_canvas.save(os.path.join(OUT_ROOT, "idle.png"), optimize=True)
 
     for i, crop in enumerate(walk_crops):
