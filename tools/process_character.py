@@ -361,6 +361,22 @@ def main() -> int:
     # in this exact coordinate space, skin pixels only.
     skin_target = _head_skin_mean(np.array(idle_canvas).astype(float))
 
+    # Full idle silhouette cast SOUTH (user: the ellipse blob is bad):
+    # the idle silhouette flipped so the feet land on the north edge,
+    # pure black, alpha gradient baked north->south (1.0 at the feet,
+    # 0.0 at the tip). fighter_art draws it at the feet with its own
+    # modulate alpha + southward squash, flipped with facing.
+    sil = np.array(idle_canvas).copy()
+    sil[..., 0:3] = 0
+    sil = np.flipud(sil)
+    # Hold the tone through the body/head (south end), then release to
+    # 0 at the very tip so the cast doesn't end in a hard edge.
+    t = np.linspace(0.0, 1.0, sil.shape[0])
+    grad = (1.0 - t) ** 0.65
+    sil[..., 3] = (sil[..., 3].astype(float) * grad[:, None]).astype(np.uint8)
+    Image.fromarray(sil, "RGBA").save(
+        os.path.join(OUT_ROOT, "shadow.png"), optimize=True)
+
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0, x_mult=WALK_FAT)
