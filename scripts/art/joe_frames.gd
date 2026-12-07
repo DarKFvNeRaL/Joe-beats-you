@@ -69,4 +69,4 @@ const JAB := [
 	"res://assets/characters/joe/jab/005.png",
 	"res://assets/characters/joe/jab/006.png",
 ]
-const WALK_FPS := 30.0
+const WALK_FPS := 45.0

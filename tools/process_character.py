@@ -44,7 +44,9 @@ if not os.path.exists(os.path.join(SRC, "idle.png")):
 OUT_ROOT = os.path.join(PROJ, "assets", "characters", "joe")
 FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
-WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
+WALK_FPS = 45.0         # playback rate (user: walk felt soft next to the
+                        # snappy jab -> 30 -> 45; cycle 1.9s -> 1.27s.
+                        # Travel speed never changes with this.)
 TARGET_H = 220          # on-screen height in game px (1080p)
 WALK_GROW = 1.027425    # walk height: 0.9975 x 1.03 = +3% over the -5% ship
 WALK_FAT = 1.02         # walk WIDTH only (idle/jab untouched): +2% "fatter"
