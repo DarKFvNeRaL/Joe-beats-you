@@ -61,7 +61,7 @@ func _setup_mode() -> void:
 	# MIPMAPS: the depth scale (0.90-1.10) minifies the sprite below its
 	# native density — plain LINEAR aliases every frame = walk shimmer.
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	# Anchor the shared 141x220 box: feet (box bottom) at the fighter origin.
+	# Anchor the shared canvas box: feet (box bottom) at the fighter origin.
 	_sprite.position = Vector2(-_idle_tex.get_width() * 0.5, -_idle_tex.get_height())
 	_sprite.texture = _idle_tex
 	add_child(_sprite)

@@ -4,7 +4,7 @@ extends Fighter
 
 const COMBO: Dictionary = {
 	"jab": {
-		"duration": 0.26, "active_start": 0.06, "active_end": 0.15,
+		"duration": 0.3467, "active_start": 0.08, "active_end": 0.20,
 		"damage": 5, "knockback": 210.0, "reach": 102.0, "lane_range": 60.0,
 		"lunge": 0.0, "combo_next": "hook",
 	},
@@ -51,7 +51,9 @@ func _update_control(delta: float) -> void:
 	# (mash = repeated jabs with the animation replaying each time — no
 	# combo chain, no forward lunge; the body stays in place).
 	if state == State.ATTACK:
-		if Input.is_action_just_pressed("attack") and attack_time > 0.09:
+		# 0.12 = 0.09 x 4/3: scales with the slower jab (0.26 -> 0.3467)
+		# so the restart gate sits at the same point of the animation.
+		if Input.is_action_just_pressed("attack") and attack_time > 0.12:
 			if attack_name == "jab":
 				start_attack("jab", COMBO["jab"])
 			elif String(attack.get("combo_next", "")) != "":

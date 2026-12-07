@@ -199,12 +199,21 @@ def main() -> int:
     # --- walk: harden alpha (solid body), trim (shared frame coords) ---
     walks = [keep_largest_component(harden_alpha(Image.open(p))) for p in walk_src]
     union = None
+    solid_hs = []
     for w in walks:
         b = content_bbox(w, alpha_min=64, min_count=6)
         union = b if union is None else (
             min(union[0], b[0]), min(union[1], b[1]),
             max(union[2], b[2]), max(union[3], b[3]))
-    print(f"walk union bbox={union}")
+        # Solid body height (excludes AA fringe + floor-shadow sliver):
+        # this is what the eye compares against the standing poses.
+        a = np.asarray(w)[..., 3]
+        rs = np.where((a > 200).sum(axis=1) >= 6)[0]
+        if len(rs) >= 2:
+            solid_hs.append(int(rs[-1]) - int(rs[0]) + 1)
+    print(f"walk union bbox={union} solid_h "
+          f"min={min(solid_hs)} max={max(solid_hs)} "
+          f"mean={sum(solid_hs) / len(solid_hs):.1f}")
     walk_crops = [w.crop(union) for w in walks]
 
     # --- jab: clean transparent frames from animations/joe/jab/ (numeric
@@ -247,12 +256,22 @@ def main() -> int:
     #     single consistent base — no size pop when the animation
     #     changes). ---
     s_idle = TARGET_H / idle_crop.height
-    s_walk = TARGET_H / (union[3] - union[1])
+    # Walk maps its MEAN solid body height to TARGET_H (stride bob
+    # averages out). The old union->TARGET_H mapping counted the AA
+    # fringe above the head and the shadow sliver below the feet, so
+    # every mid-stride frame rendered 2-6px shorter than idle/jab —
+    # "the walk looks smaller".
+    mean_solid = sum(solid_hs) / len(solid_hs) if solid_hs else float(TARGET_H)
+    s_walk = TARGET_H / mean_solid
     s_jab = TARGET_H / (junion[3] - junion[1]) if junion else 1.0
     cw = max(round(idle_crop.width * s_idle),
              round((union[2] - union[0]) * s_walk),
              round((junion[2] - junion[0]) * s_jab) if junion else 0)
-    ch = TARGET_H
+    # Canvas must fit the tallest stride frame once the mean is
+    # matched (gait peak exceeds TARGET_H). Idle/jab bodies stay
+    # exactly TARGET_H — feet anchor at the canvas bottom, so their
+    # on-screen position is unchanged; they just gain empty headroom.
+    ch = max(TARGET_H, int(np.ceil((union[3] - union[1]) * s_walk)))
     print(f"s_idle={s_idle:.3f} s_walk={s_walk:.3f} s_jab={s_jab:.3f} "
           f"canvas={cw}x{ch}")
 
