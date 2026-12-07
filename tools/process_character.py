@@ -46,7 +46,8 @@ FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
 WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
 TARGET_H = 220          # on-screen height in game px (1080p)
-WALK_GROW = 0.9975      # walk size relative to mean-parity (1.05 x 0.95 = -5% vs previous ship)
+WALK_GROW = 1.027425    # walk height: 0.9975 x 1.03 = +3% over the -5% ship
+WALK_FAT = 1.02         # walk WIDTH only (idle/jab untouched): +2% "fatter"
 IDLE_MIRROR = False     # idle art already faces RIGHT (same as the walk);
                         # setting True reverses it — user bug report #5
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
@@ -147,7 +148,8 @@ IDLE_SHARPEN_RADIUS = 3.5
 
 
 def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
-          sharpen_pct: float = 0.0, sharpen_radius: float = 2.0) -> None:
+          sharpen_pct: float = 0.0, sharpen_radius: float = 2.0,
+          x_mult: float = 1.0) -> None:
     # BOX (area average) for the big minification: LANCZOS rings on the
     # art's bold outlines and bakes visible ghost halos into the texture.
     # A POST-downscale unsharp also reintroduces halos ("ghosting").
@@ -162,8 +164,13 @@ def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
     if sharpen_pct > 0.0:
         src = crop.filter(ImageFilter.UnsharpMask(
             radius=sharpen_radius, percent=int(sharpen_pct), threshold=2))
-    r = src.resize((max(1, round(crop.width * scale)),
-                    max(1, round(crop.height * scale))), Image.BOX)
+    if x_mult != 1.0:
+        # Widen at full source resolution, then BOX-downscale as usual
+        # (the walk-only "fatter" pass; keeps the downscale quality).
+        src = src.resize((max(1, round(src.width * x_mult)), src.height),
+                         Image.LANCZOS)
+    r = src.resize((max(1, round(src.width * scale)),
+                    max(1, round(src.height * scale))), Image.BOX)
     x = cx - r.width // 2
     y = canvas.height - r.height            # feet on the canvas bottom
     canvas.alpha_composite(r, (x, y))
@@ -266,7 +273,7 @@ def main() -> int:
     s_walk = TARGET_H * WALK_GROW / mean_solid
     s_jab = TARGET_H / (junion[3] - junion[1]) if junion else 1.0
     cw = max(round(idle_crop.width * s_idle),
-             round((union[2] - union[0]) * s_walk),
+             round((union[2] - union[0]) * s_walk * WALK_FAT),
              round((junion[2] - junion[0]) * s_jab) if junion else 0)
     # Canvas must fit the tallest stride frame once the mean is
     # matched (gait peak exceeds TARGET_H). Idle/jab bodies stay
@@ -294,7 +301,7 @@ def main() -> int:
 
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0)
+        paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0, x_mult=WALK_FAT)
         c.save(os.path.join(OUT_ROOT, "walk", f"{i:03d}.png"), optimize=True)
 
     # --- jab output: SAME canvas as idle/walk (exact same size + anchor) ---
