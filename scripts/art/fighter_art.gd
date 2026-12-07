@@ -15,7 +15,7 @@ const FRAMES := preload("res://scripts/art/joe_frames.gd")
 # Idle contact shadow: the character's own silhouette squashed onto the
 # ground under the stance (not a plain ellipse).
 const SHADOW_SQUASH := 0.18   # silhouette height -> flat ground smear
-const SHADOW_ALPHA := 0.494   # 0.38 x 1.3 — user asked +30% opacity
+const SHADOW_ALPHA := 0.8     # pure black, 80% opaque (user request)
 const SHADOW_LIFT := 4.0      # slight south bleed past the sole line
 
 var fighter
@@ -154,12 +154,13 @@ func _palette() -> Dictionary:
 
 func _draw() -> void:
 	if kind == "player":
-		# Idle contact shadow: Joe's OWN silhouette (shadow.png) squashed
-		# flat under his stance — leg-spread wide at the boots, head and
-		# guard compressed to the north — at 0.494 opacity (+30% over the
-		# old ellipse), mirrored with facing. Bottom edge sits 4px south
-		# of the sole line so it bleeds slightly past both boots.
-		if not moving and not attacking:
+		# Idle AND jab contact shadow: Joe's OWN silhouette (shadow.png)
+		# squashed flat under his stance — leg-spread wide at the boots,
+		# head and guard compressed to the north — pure black at 80%
+		# opacity, mirrored with facing. Bottom edge sits 4px south of
+		# the sole line so it bleeds slightly past both boots. Plain
+		# walking keeps the baked shadow inside its own frames.
+		if not moving or attacking:
 			if _shadow_tex == null:
 				_shadow_tex = load("res://assets/characters/joe/shadow.png")
 			if _shadow_tex != null:
