@@ -46,7 +46,7 @@ FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
 WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
 TARGET_H = 220          # on-screen height in game px (1080p)
-WALK_GROW = 1.05        # walk renders 5% larger than the mean-parity size
+WALK_GROW = 0.9975      # walk size relative to mean-parity (1.05 x 0.95 = -5% vs previous ship)
 IDLE_MIRROR = False     # idle art already faces RIGHT (same as the walk);
                         # setting True reverses it — user bug report #5
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
