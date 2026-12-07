@@ -12,11 +12,6 @@ extends Node2D
 
 const FRAMES := preload("res://scripts/art/joe_frames.gd")
 
-# Idle cast shadow: southward length vs full silhouette height, and the
-# runtime strength on top of the baked north->south fade.
-const SHADOW_SQUASH := 0.85
-const SHADOW_ALPHA := 0.75
-
 var fighter
 var kind := "thug":
 	set(value):
@@ -39,7 +34,6 @@ var anim_time := 0.0
 
 # sprite mode
 var _sprite: Sprite2D
-var _shadow_tex: Texture2D
 var _shader_mat: ShaderMaterial
 var _idle_tex: Texture2D
 var _walk: Array = []
@@ -153,22 +147,16 @@ func _palette() -> Dictionary:
 
 func _draw() -> void:
 	if kind == "player":
-		# Full silhouette cast SOUTH while idle: shadow.png is the idle
-		# silhouette pre-flipped (feet on the north edge) with a baked
-		# north->south alpha fade. Drawn from the feet downward, flipped
-		# with facing, squashed so the tip stays on the floor.
+		# Contact blob while idle — planted at the feet, independent of
+		# any sprite motion. The stance is wide AND asymmetric (back boot
+		# ~[-80,-59], front boot ~[+16,+31] from the origin), so the blob
+		# is centered on the stance midpoint (-24.5) with radius 60 to
+		# embrace BOTH feet, mirrored when Joe faces left.
 		if not moving and not attacking:
-			if _shadow_tex == null:
-				_shadow_tex = load("res://assets/characters/joe/shadow.png")
-			if _shadow_tex != null:
-				var sw := float(_shadow_tex.get_width())
-				var sh := float(_shadow_tex.get_height()) * SHADOW_SQUASH
-				var fx := 1.0 if facing == 1 else -1.0
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2(fx, 1.0))
-				draw_texture_rect(_shadow_tex,
-						Rect2(Vector2(-sw * 0.5, 0.0), Vector2(sw, sh)),
-						false, Color(1.0, 1.0, 1.0, SHADOW_ALPHA))
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var fx := 1.0 if facing == 1 else -1.0
+			draw_set_transform(Vector2(-24.5 * fx, -4.0), 0.0, Vector2(fx, 0.35))
+			draw_circle(Vector2.ZERO, 60.0, Color(0.0, 0.0, 0.0, 0.38))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if fighter == null:
 		return
