@@ -11,12 +11,15 @@ A **2.5D side-scrolling beat 'em up** ("Joe Beats You") built from scratch with
 **Godot 4.3 / GDScript**, in the style of *Streets of Rage* / *Final Fight*:
 
 - Depth-lane movement (up/down = depth, y-sorted, depth-scaled sprites)
-- 3-hit punch combo, air kick, HP-cost special with super armor
+- **Uninterruptible armored jab** (0.3467 s, body frozen — no mash-
+  restart, no walk/jump/special, incoming hits deal 0 —2026-12-07),
+  air kick, HP-cost special with super armor (the old 3-hit chain was
+  removed on request and must not be restored without asking)
 - Enemy AI (thug / bruiser) with approach / spacing / cooldown behaviour
 - One continuous **21600 px** stage: 9 invisible enemy groups stream in
   from the right (no camera locks, no wave banners); HUD, title / pause /
   game-over / win flow
-- Hybrid art: user sprite art (idle + 57-frame walk) + user parallax-1,
+- Hybrid art: user sprite art (idle + 57-frame walk + 7 jab frames) + user parallax-1,
   -2 and -3 panoramas; enemies, stage street and FX still procedural
 - **Native 1920×1080** rendering
 - **Web (HTML5) export** for browser preview
@@ -168,6 +171,45 @@ Verified by re-running the bot playthrough → WIN, 0 errors.
 `export_presets.cfg` (Web), templates installed, `dist/` build, static preview
 server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
 
+**Pass 5 — character art, shadow & combat pass (2026-12-07, commits
+`89d5c9c`…`37ede79`):**
+- **2.5D shading:** `shaders/fighter_25d.gdshader` on the player —
+  4-tap Sobel normals × fixed screen-space key light, diffuse/specular/
+  rim/sky-tint/contrast, plus a subtle extrusion stack (`stack_layers
+  3 / shade 0.12 / fade 0.15` — a 5-layer/0.18 build was rejected by the
+  user as "too much… exaggerated outlines"; do not darken or widen it
+  without asking). All 65 character textures mipmapped +
+  `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (never trade blur for shimmer).
+- **Idle rebuilt from jab frame 1** (`idle_from_jab`): byte-identical to
+  `jab/000.png`, so idle→jab has zero pop and the old illustration's
+  palette/shadow mismatch is gone (old `animations/joe/idle.png` is now
+  the fallback path only).
+- **Idle breathing is upper-body only:** shader uniforms `idle_bob`
+  (±2 px, pushed only in the idle branch) + `idle_hip = 0.575` (the
+  belt) displace fragments ABOVE the hip; legs, feet and the shadow
+  stay planted. The old whole-sprite bob moved the baked shadow too —
+  user: "he is levitating".
+- **Walk sizing:** `WALK_GROW = 1.027425` (mean-solid body → +3 % over
+  parity) and `WALK_FAT = 1.02` (walk-only width pass at source res
+  before the BOX downscale — idle/jab widths untouched). Canvas
+  162×230, feet row-aligned; idle/jab bodies exactly 220 tall.
+- **Walk skin tone matched** to idle/jab (`match_skin_frame`): one gain
+  per frame from the head zone, applied to skin-mask pixels only —
+  alpha byte-identical, 0 changed px outside the mask.
+- **Contact shadow (idle + walk + jab):** `shadow.png` = the idle
+  silhouette, pure black, Gaussian-blurred; drawn squashed 0.18 under
+  the stance (shape comes from the character, not an oval),
+  `SHADOW_ALPHA = 0.8`, mirrors with facing, and offsets by
+  `-position.y` so it stays planted while a jump lifts the node.
+  Rejected along the way: ellipse blob "too basic", full southward
+  silhouette cast (reverted), 0.494 opacity "still transparent".
+- **Jab uninterruptible + frozen + armored (user choice "full armor"):**
+  the `f999d47` mash-restart block is gone — while `State.ATTACK`
+  input just returns (no walk/jump/special; position/lane frozen
+  because only `_tick_attack` runs), and `"armor": true` makes
+  `take_hit` deal 0 and never break the animation. Mash output is now
+  capped at one hit per 0.3467 s → smoke WIN moved ~14500 → 20239.
+
 ---
 
 ## 5. Bugs found & fixed (READ THIS — history repeats)
@@ -182,6 +224,7 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
 | 6 | Download died with curl exit 23, disk full | `/tmp` is a **992 MB tmpfs**; the 1.0 GB Godot tpz filled it | moved download to `/home/user/.cache/` (has 20+ GB) | Big files → `/home/user/.cache` or `/home/user`, never `/tmp` |
 | 7 | Bot appeared "stuck" barely moving | Design behaviour: **attacking roots you** (no movement during ATTACK state). The bot spammed attack every 12 frames → attack-locked ~100 % of the time | harness only attacks while `enemies_alive > 0` | When writing test bots, mirror real player behaviour; rooting during attacks is intentional beat-'em-up design |
 | 8 | (design near-miss) Enter both *starts* the game and *pauses* it | Same key bound to `pause` + `ui_accept`; same-frame double fire | `GameState._pause_armed` latch: pause only fires after the key was **released once** while phase == PLAYING | When one key has two roles gated by phase, add a release-latch so the first press can't leak into the second role |
+| 9 | Walk skin-tone match silently changed 0 px (three debug rounds) | gains measured in RAW coordinate spaces: 1920×1080 walk rows 0–60 = only the bright crown highlight (<50 px → `continue`), raw idle rows 0–60 = empty space above the head (content starts y=65 → target `None`) | measure target AND frame in the SAME space — the shipped idle canvas, rows 0–60 = head+chest; apply gains after `paste` | Any per-image statistic: first confirm both sides are in identical coordinates/crops. Wrong-space code fails *silently* (guard `continue`/`None` return, no error) |
 
 ---
 
@@ -250,16 +293,20 @@ respawn (full HP, i-frames), WIN at phase 3 (all groups spawned + cleared).
 
 ## 7. Asset integration — DONE (2026-12-05)
 
-Implemented as agreed (idle + walk only; attack/hurt/jump fall back to
-idle + existing FX; enemies stay procedural).
+Implemented as agreed (idle + walk + jab sprites; hurt/jump fall back
+to idle + existing FX; enemies stay procedural).
 
 **Pipeline — `tools/process_character.py`** (Python/Pillow/scipy):
 - Inputs are versioned in-repo: `animations/joe/idle.png` (user's 2D art,
   native transparent alpha — used as-is; legacy dark-bg shots fall back to
   the flood key; **`IDLE_MIRROR = False` — the art already faces RIGHT,
   same as the walk**; a True setting was bug report #5: the idle then
-  rendered opposite to the walk every time the player stopped) and
-  `animations/joe/walking/0021-0077.png` (transparent 1920×1080).
+  rendered opposite to the walk every time the player stopped — now a
+  FALLBACK ONLY: since 2026-12-07 the idle is rebuilt from
+  `animations/joe/jab/1.png` (`idle_from_jab`, byte-identical to
+  `jab/000.png`)), `animations/joe/walking/0021-0077.png` (transparent
+  1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
+  frame 5; 8 ≡ 1).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
@@ -274,9 +321,22 @@ idle + existing FX; enemies stay procedural).
   render specks; without it the union bbox lies).
 - **Per-source scale** to `TARGET_H = 220`: idle and walk are different
   resolutions — a single shared scale makes Joe shrink when he walks.
+  Walk specifically scales by the **mean solid body height**
+  (`solid_hs`, alpha>200, ≥6 px/row — the union bbox counts AA fringe
+  + shadow sliver and made the walk read smaller than idle), times
+  `WALK_GROW = 1.027425` (+3 % height) and widened `WALK_FAT = 1.02`
+  (walk only) → walk mean body ≈ 225, canvas height auto-grows
+  (`ch = max(220, ceil(crop_h·s_walk))`, currently 230).
+- **Skin-tone match** (`match_skin_frame`): walk skin read lighter
+  than idle/jab (+6 green) — one gain per canvas-space frame from the
+  head zone (rows 0–60), applied to skin-mask pixels ONLY (warm hue
+  10–55°, excludes the red stripe/khaki/chrome). Verification standard:
+  alpha byte-identical + 0 changed px outside the mask.
 - Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
-- Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png`
-  (142×220 canvas, ~1.9 MB) + regenerates `scripts/art/joe_frames.gd`
+- Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png` +
+  `jab/000-006.png` + **`shadow.png`** (idle silhouette, pure black,
+  blurred — the runtime contact shadow, §4 Pass 5), all on one shared
+  canvas (162×230, ~2 MB) + regenerates `scripts/art/joe_frames.gd`
   (path constants + `WALK_FPS = 30`).
 - **Cycle = the WHOLE clip, 57 frames 0021→0077** (frame 0077 ≈ 0021, seam
   diff at the consecutive-frame level). The earlier "period 25" detection
@@ -293,9 +353,13 @@ idle + existing FX; enemies stay procedural).
 interface unchanged):
 - `kind == "player"` → Sprite2D child built lazily in the `kind` setter;
   `base_scale = 1.0`; `position = (-w/2, -h)` (feet at fighter origin);
-  `_process` swaps texture on `moving`, `flip_h = facing == -1`, idle
-  breathing bob, hit flash via `self_modulate = Color(3,3,3)` (overbright;
-  parent `modulate` keeps alpha for spawn/invuln effects). `_draw` skipped.
+  `_update_sprite` picks idle/walk/jab from the pose fields (jab driven
+  by `attack_progress`), `flip_h = facing == -1`, pushes shader params
+  (`facing`, `idle_bob`), hit flash via `self_modulate = Color(3,3,3)`
+  (overbright; parent `modulate` keeps alpha for spawn/invuln effects).
+  `_draw` (parent CanvasItem, under the sprite) renders the contact
+  shadow in every state — `SHADOW_SQUASH 0.18 / SHADOW_ALPHA 0.8`,
+  `load()`d `shadow.png`, flip with facing, `-position.y` for jumps.
 - All other kinds → procedural draw as before **plus `queue_redraw()`
   each frame** (latent bug fixed: the original `_draw` never re-ran, so
   procedural walk legs/hurt lean/flash were frozen after frame 1).
@@ -305,7 +369,8 @@ interface unchanged):
   art wants bilinear; procedural paths unaffected.
 
 **Art notes:** idle is near-frontal (user's pose), walk frames face RIGHT —
-`flip_h` handles `facing == -1`. Breathing uses the existing `anim_time`.
+`flip_h` handles `facing == -1`. Breathing = shader upper-body bob on
+`anim_time` (idle only; feet planted — see §4 Pass 5).
 **Screen shake on hit removed by request** (2026-12-05): the
 `GameState.add_trauma(...)` call at the end of Fighter's hit-confirm was
 deleted; `camera_rig.gd`'s trauma shake code still exists but nothing
@@ -372,7 +437,7 @@ independence/self-drift request is still parked.)
 
 ## 9. Known limitations / tech debt
 
-- Player art is real sprites (idle + walk; §7); **all enemy/stage art is
+- Player art is real sprites (idle + walk + jab; §7); **all enemy/stage art is
   still procedural placeholder**
 - No sound at all
 - Balance untested against human players
