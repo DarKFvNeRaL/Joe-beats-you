@@ -6,7 +6,7 @@ const COMBO: Dictionary = {
 	"jab": {
 		"duration": 0.3467, "active_start": 0.08, "active_end": 0.20,
 		"damage": 5, "knockback": 210.0, "reach": 102.0, "lane_range": 60.0,
-		"lunge": 0.0, "combo_next": "hook",
+		"lunge": 0.0, "combo_next": "hook", "armor": true,
 	},
 	"hook": {
 		"duration": 0.28, "active_start": 0.07, "active_end": 0.17,
@@ -47,17 +47,13 @@ func _update_control(delta: float) -> void:
 	if dead:
 		return
 
-	# Mid-attack: pressing attack again RESTARTS the jab from frame 0
-	# (mash = repeated jabs with the animation replaying each time — no
-	# combo chain, no forward lunge; the body stays in place).
+	# Uninterruptible jab + full freeze (user): while attacking, every
+	# input is ignored — no mash-restart (the 0.3467s animation always
+	# plays out frame 0 to end), no walk/jump/special (the fighter only
+	# runs _tick_attack during State.ATTACK, so position and lane are
+	# frozen), and the jab carries armor so incoming hits can't break it
+	# either (take_hit returns early on armored attacks).
 	if state == State.ATTACK:
-		# 0.12 = 0.09 x 4/3: scales with the slower jab (0.26 -> 0.3467)
-		# so the restart gate sits at the same point of the animation.
-		if Input.is_action_just_pressed("attack") and attack_time > 0.12:
-			if attack_name == "jab":
-				start_attack("jab", COMBO["jab"])
-			elif String(attack.get("combo_next", "")) != "":
-				combo_queued = true
 		return
 
 	if state != State.IDLE and state != State.WALK:
