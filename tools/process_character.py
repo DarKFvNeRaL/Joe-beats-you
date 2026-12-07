@@ -136,8 +136,17 @@ def content_bbox(im: Image.Image, alpha_min: int = 40, min_count: int = 4):
     return int(xs[0]), int(ys[0]), int(xs[-1]) + 1, int(ys[-1]) + 1
 
 
+# Idle is a single tall illustration (1087x1447) crushed ~7.4:1 to the
+# 195px game height, while walk/jab only crush ~4.3:1 — its thin lines
+# fall below pixel size in the BOX average. Pre-sharpen it harder at
+# full resolution (larger radius because the source is larger) so the
+# output edge energy matches walk/jab (~18k lapvar).
+IDLE_SHARPEN_PCT = 220.0
+IDLE_SHARPEN_RADIUS = 3.5
+
+
 def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
-          sharpen_pct: float = 0.0) -> None:
+          sharpen_pct: float = 0.0, sharpen_radius: float = 2.0) -> None:
     # BOX (area average) for the big minification: LANCZOS rings on the
     # art's bold outlines and bakes visible ghost halos into the texture.
     # A POST-downscale unsharp also reintroduces halos ("ghosting").
@@ -145,10 +154,13 @@ def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
     # illustration ("character blurs when I start walking") — for those,
     # sharpen at FULL resolution first: the BOX downscale then averages
     # the overshoot into edge contrast instead of visible halo lines.
+    # The idle illustration is crushed ~7.4:1 (walk/jab ~4.3:1), so its
+    # thin lines die in the BOX average unless pre-sharpened HARDER and
+    # with a proportionally larger radius at full resolution.
     src = crop
     if sharpen_pct > 0.0:
         src = crop.filter(ImageFilter.UnsharpMask(
-            radius=2.0, percent=int(sharpen_pct), threshold=2))
+            radius=sharpen_radius, percent=int(sharpen_pct), threshold=2))
     r = src.resize((max(1, round(crop.width * scale)),
                     max(1, round(crop.height * scale))), Image.BOX)
     x = cx - r.width // 2
@@ -241,7 +253,8 @@ def main() -> int:
             os.remove(os.path.join(OUT_ROOT, "walk", f))
 
     idle_canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-    paste(idle_canvas, idle_crop, s_idle, cw // 2)
+    paste(idle_canvas, idle_crop, s_idle, cw // 2,
+          sharpen_pct=IDLE_SHARPEN_PCT, sharpen_radius=IDLE_SHARPEN_RADIUS)
     idle_canvas.save(os.path.join(OUT_ROOT, "idle.png"), optimize=True)
 
     for i, crop in enumerate(walk_crops):

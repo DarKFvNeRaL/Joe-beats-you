@@ -34,6 +34,7 @@ var anim_time := 0.0
 
 # sprite mode
 var _sprite: Sprite2D
+var _shader_mat: ShaderMaterial
 var _idle_tex: Texture2D
 var _walk: Array = []
 var _jab: Array = []
@@ -65,6 +66,14 @@ func _setup_mode() -> void:
 	_sprite.texture = _idle_tex
 	add_child(_sprite)
 
+	# 2.5D shading: pseudo-normal diffuse + specular reflections +
+	# rim, computed from the sprite's own luminance
+	# (shaders/fighter_25d.gdshader — all amounts are uniforms).
+	_shader_mat = ShaderMaterial.new()
+	_shader_mat.shader = load("res://shaders/fighter_25d.gdshader")
+	_shader_mat.set_shader_parameter("facing", float(facing))
+	_sprite.material = _shader_mat
+
 
 func _process(delta: float) -> void:
 	if kind == "player":
@@ -80,6 +89,9 @@ func _update_sprite(delta: float) -> void:
 		return
 
 	_sprite.flip_h = facing == -1
+	if _shader_mat != null:
+		# Keep the key light fixed in screen space when Joe turns.
+		_shader_mat.set_shader_parameter("facing", float(facing))
 
 	if attacking and attack_name == "jab" and not _jab.is_empty():
 		# Drive the jab cycle from attack progress: wind-up -> extension
