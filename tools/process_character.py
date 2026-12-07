@@ -147,6 +147,60 @@ IDLE_SHARPEN_PCT = 220.0
 IDLE_SHARPEN_RADIUS = 3.5
 
 
+def _skin_mask(a: np.ndarray) -> np.ndarray:
+    """Bare-skin pixels (head/forearms): warm hue band that excludes the
+    red costume stripe (hue < 10), khaki cloth, chrome and shadows."""
+    rgb = a[..., :3].astype(float)
+    al = a[..., 3]
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx = rgb.max(-1)
+    diff = mx - rgb.min(-1)
+    hue = np.zeros_like(mx)
+    m = diff > 0
+    rm = m & (mx == r)
+    gm = m & (mx == g) & ~rm
+    bm = m & (mx == b) & ~rm & ~gm
+    hue[rm] = ((g[rm] - b[rm]) / diff[rm]) % 6
+    hue[gm] = ((b[gm] - r[gm]) / diff[gm]) + 2
+    hue[bm] = ((r[bm] - g[bm]) / diff[bm]) + 4
+    hue *= 60.0
+    sat = np.where(mx > 0, diff / np.maximum(mx, 1.0), 0.0)
+    return ((al > 128) & (hue >= 10) & (hue <= 55) & (sat >= 0.15) &
+            (sat <= 0.75) & (mx >= 70) & (r > g) & (g > b))
+
+
+def _head_skin_mean(a: np.ndarray, rows: int = 60):
+    m = _skin_mask(a).copy()
+    m[rows:, :] = False
+    px = a[..., :3][m]
+    if len(px) < 50:
+        return None
+    return px.mean(0)
+
+
+def match_skin_frame(img: Image.Image, target) -> Image.Image:
+    """Match one canvas-space walk frame's skin to `target` (idle head).
+
+    Gain measured on this frame's head zone (rows 0-60 — same region the
+    target was measured in), applied to skin pixels ONLY; clothing, gear,
+    chrome and the red stripe are untouched. A uniform per-frame
+    multiply keeps the frame's own shading intact. Returns the input
+    unchanged when the head zone has too little skin to trust.
+    """
+    if target is None:
+        return img
+    a = np.array(img).astype(float)
+    mask = _skin_mask(a)
+    head = mask.copy()
+    head[60:, :] = False
+    if head.sum() < 50:
+        return img
+    cur = a[..., :3][head].mean(0)
+    gain = target / np.maximum(cur, 1.0)
+    a[..., :3][mask] = np.clip(a[..., :3][mask] * gain, 0.0, 255.0)
+    return Image.fromarray(a.astype(np.uint8))
+
+
 def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
           sharpen_pct: float = 0.0, sharpen_radius: float = 2.0,
           x_mult: float = 1.0) -> None:
@@ -206,6 +260,10 @@ def main() -> int:
 
     # --- walk: harden alpha (solid body), trim (shared frame coords) ---
     walks = [keep_largest_component(harden_alpha(Image.open(p))) for p in walk_src]
+    # (skin_target is measured on idle_canvas below — the SHIPPED idle
+    # pixels, the same coordinate space the walk gains apply in. Raw
+    # sources put the head far below row 60 in their own dimensions.)
+    skin_target = None
     union = None
     solid_hs = []
     for w in walks:
@@ -298,10 +356,15 @@ def main() -> int:
         paste(idle_canvas, idle_crop, s_idle, cw // 2,
               sharpen_pct=IDLE_SHARPEN_PCT, sharpen_radius=IDLE_SHARPEN_RADIUS)
     idle_canvas.save(os.path.join(OUT_ROOT, "idle.png"), optimize=True)
+    # Skin-tone match target (user: walk skin reads LIGHTER than idle/jab):
+    # head-zone mean of the shipped idle canvas — walk frames are matched
+    # in this exact coordinate space, skin pixels only.
+    skin_target = _head_skin_mean(np.array(idle_canvas).astype(float))
 
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0, x_mult=WALK_FAT)
+        c = match_skin_frame(c, skin_target)
         c.save(os.path.join(OUT_ROOT, "walk", f"{i:03d}.png"), optimize=True)
 
     # --- jab output: SAME canvas as idle/walk (exact same size + anchor) ---
