@@ -329,15 +329,15 @@ func _draw_ground(cam_x: float) -> void:
 ## User-requested FX: soft pulsing glow on the devil neon sign + slow
 ## drifting shadows across the marked facade column. Anchors are parallax-3
 ## art fractions, so both move with the building; art stays untouched.
-## Devil = asset (≈5170,1525) → fx 0.595 / fy 0.527. Shadow band = the
-## user's red box: asset x 5320-5554, rows 1230-2277.
+## Oni mask (image-10 box) = asset (8101-8415, 1826-2245), centre ≈(8258,2035)
+## → fx 0.9505 / fy 0.7027. Shadow band = same column, box rows 1789-2279.
 func _draw_box_fx(cam_x: float) -> void:
 	if _glow_tex == null or _tw3 <= 0.0:
 		return
 	var world_off := cam_x - VIEW_W * 0.5
 	var row_scale := _th3 / 2896.0
 	# --- drifting shadows on the marked facade (drawn first, under the glow) ---
-	var box_c := 0.5933                    # centre fx of the devil's column (image-10 box)
+	var box_c := 0.9505                    # centre fx of the oni column (image-10 box)
 	for i in range(2):
 		var speed := 7.0 + float(i) * 4.0  # 7s / 11s drift periods
 		var phase := 0.0 if i == 0 else 2.4
@@ -361,8 +361,8 @@ func _draw_box_fx(cam_x: float) -> void:
 	var ga := 0.18 + 0.10 * pulse
 	var gw := 340.0
 	var gh := 340.0
-	var gcy := _y3 + 0.5266 * _th3
-	var gcx := fmod(world_off - _s3 + 0.5951 * _tw3, _tw3)
+	var gcy := _y3 + 0.7027 * _th3
+	var gcx := fmod(world_off - _s3 + 0.9505 * _tw3, _tw3)
 	if gcx < 0.0:
 		gcx += _tw3
 	for k in range(-1, 2):
