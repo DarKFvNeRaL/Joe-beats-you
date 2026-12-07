@@ -415,7 +415,23 @@ independence/self-drift request is still parked.)
   (a press that changes phase must not also toggle pause — otherwise
   the game starts already-paused, which silently froze smoke runs).
 
-## 10. Git history
+## 10. Android build & touch controls
+
+APK (user spec: full-360 digital stick bottom-left, no progressive speed;
+A/B/C bottom-right = attack/jump/special, A also confirms `ui_accept`):
+- Touch UI: `scripts/ui/touch_controls.gd`, spawned by the `InputSetup`
+  autoload only when `DisplayServer.is_touchscreen_available()` — desktop
+  keyboard play untouched.
+- Export: preset `Android` in `export_presets.cfg` (arm64-v8a, debug
+  keystore `~/.godot/android_debug.keystore`); editor settings live in
+  `~/.config/godot/editor_settings-4.tres` (sdk `/home/user/android-sdk`,
+  jdk `/home/user/opt/jdk17`). Cmd: `--headless --export-debug "Android"
+  dist/joe-beats-you.apk`.
+- Load-bearing project.godot flags: `rendering/textures/
+  vram_compression/import_etc2_astc=true` (without it Android export fails
+  SILENTLY — empty config error), `window/handheld/orientation=0`.
+
+## 11. Git history
 
 Run `git log --oneline`. Remote: `origin =
 https://github.com/DarKFvNeRaL/Joe-beats-you.git`, branch **`main`**

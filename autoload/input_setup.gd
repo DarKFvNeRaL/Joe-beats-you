@@ -1,6 +1,9 @@
 extends Node
 ## Registers the game's input actions in code so project.godot stays
 ## free of hand-written InputEvent serialisations (version-proof).
+## On touchscreen devices it also spawns the on-screen stick + A/B/C pad.
+
+const TouchControls := preload("res://scripts/ui/touch_controls.gd")
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
