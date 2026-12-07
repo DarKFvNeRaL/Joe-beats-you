@@ -1,9 +1,13 @@
 extends Control
 ## On-screen touch controls (user spec: full 360° virtual stick, bottom-left,
-## digital output — "no progressive movement" i.e. no analog speed scaling —
-## plus A/B/C buttons bottom-right = attack / jump / special, mirroring the
-## keyboard's Z/X/C). Instantiated only on touchscreen devices, so desktop
-## keyboard play is untouched.
+## digital output — "no progressive movement" — plus A/B/C bottom-right =
+## attack / jump / special, mirroring keyboard Z/X/C). Any tap acts as Enter
+## on menu screens (title / game over / win / paused), per user request:
+## "Tap works as enter".
+##
+## Input arrives through _gui_input on this full-rect control: GUI dispatch
+## guarantees viewport (1920×1080 canvas) coordinates under any stretch
+## mode, and per-touch focus gives correct multi-finger routing.
 
 const STICK_C := Vector2(270.0, 820.0)
 const STICK_R := 150.0
@@ -21,16 +25,17 @@ var _stick_drag := Vector2.ZERO # raw finger offset from stick centre (visual)
 var _stick_vec := Vector2.ZERO # digital 8-way output (drives Input actions)
 var _move_state := {"left": false, "right": false, "up": false, "down": false}
 var _btn_idx := {} # touch index -> action string
+var _menu_idx := {} # touch index -> true while it holds a menu confirm
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func _input(event: InputEvent) -> void:
+func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touch_down(event.index, event.position)
@@ -41,9 +46,20 @@ func _input(event: InputEvent) -> void:
 			_stick_move(event.position)
 
 
+func _menu_confirm_active() -> bool:
+	# Title / game over / win: a tap IS Enter. Paused: a tap resumes.
+	return GameState.phase != GameState.Phase.PLAYING or get_tree().paused
+
+
 func _touch_down(idx: int, pos: Vector2) -> void:
-	if idx == _stick_idx or _btn_idx.has(idx):
+	if idx == _stick_idx or _btn_idx.has(idx) or _menu_idx.has(idx):
 		return
+	# Menu screens: any tap confirms (start / restart / resume).
+	if _menu_confirm_active():
+		_menu_idx[idx] = true
+		Input.action_press("ui_accept")
+		if get_tree().paused:
+			Input.action_press("pause")
 	# Buttons first (small targets, right side).
 	for b in BTNS:
 		var c: Vector2 = b["pos"]
@@ -51,9 +67,7 @@ func _touch_down(idx: int, pos: Vector2) -> void:
 		if pos.distance_to(c) <= r * 1.15:
 			_btn_idx[idx] = b["action"]
 			Input.action_press(b["action"])
-			if b["action"] == "attack":
-				# A doubles as confirm: title start + game-over restart.
-				Input.action_press("ui_accept")
+			Input.action_press("ui_accept") # A also confirms menus
 			queue_redraw()
 			return
 	# Stick zone: lower-left quadrant of the screen.
@@ -64,6 +78,9 @@ func _touch_down(idx: int, pos: Vector2) -> void:
 
 
 func _touch_up(idx: int) -> void:
+	if _menu_idx.erase(idx):
+		Input.action_release("ui_accept")
+		Input.action_release("pause")
 	if idx == _stick_idx:
 		_stick_idx = -1
 		_stick_drag = Vector2.ZERO
@@ -73,8 +90,7 @@ func _touch_up(idx: int) -> void:
 		var action: String = _btn_idx[idx]
 		_btn_idx.erase(idx)
 		Input.action_release(action)
-		if action == "attack":
-			Input.action_release("ui_accept")
+		Input.action_release("ui_accept")
 		queue_redraw()
 
 

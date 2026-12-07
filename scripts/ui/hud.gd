@@ -18,6 +18,10 @@ func _ready() -> void:
 	lives = GameState.lives
 
 
+func _touch() -> bool:
+	return DisplayServer.is_touchscreen_available()
+
+
 func bind(main_node: Node2D) -> void:
 	main = main_node
 
@@ -70,7 +74,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, 1920, 1080), Color(0.02, 0.02, 0.06, 0.55))
 		draw_string(font, Vector2(963.0, 513.0), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, -1, 90, Color(0, 0, 0, 0.8))
 		draw_string(font, Vector2(960.0, 510.0), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, -1, 90, Color(1.0, 0.85, 0.25))
-		draw_string(font, Vector2(960.0, 630.0), "ENTER / ESC TO RESUME", HORIZONTAL_ALIGNMENT_CENTER, -1, 39, Color(0.8, 0.82, 0.95))
+		draw_string(font, Vector2(960.0, 630.0), "TAP TO RESUME" if _touch() else "ENTER / ESC TO RESUME", HORIZONTAL_ALIGNMENT_CENTER, -1, 39, Color(0.8, 0.82, 0.95))
 
 
 func _draw_health(font: Font) -> void:
@@ -122,9 +126,12 @@ func _draw_title(font: Font) -> void:
 	draw_string(font, Vector2(960.0, 420.0), "JOE BEATS YOU", HORIZONTAL_ALIGNMENT_CENTER, -1, 102, Color(1.0, 0.2, 0.55))
 	var t := Time.get_ticks_msec() * 0.001
 	if fmod(t, 1.0) < 0.62:
-		draw_string(font, Vector2(960.0, 570.0), "PRESS ENTER", HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
-	draw_string(font, Vector2(960.0, 696.0), "WASD / ARROWS MOVE    Z ATTACK    X JUMP    C SPECIAL", HORIZONTAL_ALIGNMENT_CENTER, -1, 33, Color(0.75, 0.78, 0.9))
-	draw_string(font, Vector2(960.0, 756.0), "ENTER / ESC PAUSES THE GAME", HORIZONTAL_ALIGNMENT_CENTER, -1, 33, Color(0.55, 0.58, 0.72))
+		draw_string(font, Vector2(960.0, 570.0), "TAP TO START" if _touch() else "PRESS ENTER", HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
+	if _touch():
+		draw_string(font, Vector2(960.0, 696.0), "STICK MOVE    A ATTACK    B JUMP    C SPECIAL", HORIZONTAL_ALIGNMENT_CENTER, -1, 33, Color(0.75, 0.78, 0.9))
+	else:
+		draw_string(font, Vector2(960.0, 696.0), "WASD / ARROWS MOVE    Z ATTACK    X JUMP    C SPECIAL", HORIZONTAL_ALIGNMENT_CENTER, -1, 33, Color(0.75, 0.78, 0.9))
+		draw_string(font, Vector2(960.0, 756.0), "ENTER / ESC PAUSES THE GAME", HORIZONTAL_ALIGNMENT_CENTER, -1, 33, Color(0.55, 0.58, 0.72))
 
 
 func _draw_game_over(font: Font) -> void:
@@ -134,7 +141,7 @@ func _draw_game_over(font: Font) -> void:
 	draw_string(font, Vector2(960.0, 585.0), "SCORE " + str(score).lpad(6, "0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
 	var t := Time.get_ticks_msec() * 0.001
 	if fmod(t, 1.0) < 0.62:
-		draw_string(font, Vector2(960.0, 705.0), "PRESS ENTER TO TRY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color(1.0, 0.85, 0.25))
+		draw_string(font, Vector2(960.0, 705.0), "TAP TO TRY AGAIN" if _touch() else "PRESS ENTER TO TRY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color(1.0, 0.85, 0.25))
 
 
 func _draw_win(font: Font) -> void:
@@ -144,4 +151,4 @@ func _draw_win(font: Font) -> void:
 	draw_string(font, Vector2(960.0, 555.0), "FINAL SCORE " + str(score).lpad(6, "0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
 	var t := Time.get_ticks_msec() * 0.001
 	if fmod(t, 1.0) < 0.62:
-		draw_string(font, Vector2(960.0, 675.0), "PRESS ENTER TO PLAY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color(0.55, 0.9, 1.0))
+		draw_string(font, Vector2(960.0, 675.0), "TAP TO PLAY AGAIN" if _touch() else "PRESS ENTER TO PLAY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color(0.55, 0.9, 1.0))
