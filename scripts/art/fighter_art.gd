@@ -36,6 +36,7 @@ var anim_time := 0.0
 var _sprite: Sprite2D
 var _idle_tex: Texture2D
 var _walk: Array = []
+var _jab: Array = []
 var _frame_clock := 0.0
 
 
@@ -46,6 +47,10 @@ func _setup_mode() -> void:
 	_idle_tex = load(FRAMES.IDLE)
 	for path in FRAMES.WALK:
 		_walk.append(load(path))
+	for path in FRAMES.JAB:
+		var jt: Texture2D = load(path)
+		if jt != null:
+			_jab.append(jt)
 	if _idle_tex == null:
 		push_warning("Joe sprites missing — run tools/process_character.py")
 		return
@@ -76,7 +81,14 @@ func _update_sprite(delta: float) -> void:
 
 	_sprite.flip_h = facing == -1
 
-	if moving and not _walk.is_empty():
+	if attacking and attack_name == "jab" and not _jab.is_empty():
+		# Drive the jab cycle from attack progress: wind-up -> extension
+		# (peak lands inside the active hit window) -> recover.
+		var jidx := int(clampf(attack_progress, 0.0, 0.999) * float(_jab.size()))
+		_sprite.texture = _jab[jidx]
+		_sprite.position.y = -_sprite.texture.get_height()
+		_frame_clock = 0.0
+	elif moving and not _walk.is_empty():
 		_frame_clock += delta * FRAMES.WALK_FPS
 		var idx := int(_frame_clock) % _walk.size()
 		_sprite.texture = _walk[idx]

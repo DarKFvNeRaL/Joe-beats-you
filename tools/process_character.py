@@ -220,6 +220,40 @@ def main() -> int:
         paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0)
         c.save(os.path.join(OUT_ROOT, "walk", f"{i:03d}.png"), optimize=True)
 
+    # --- jab: clean transparent frames from animations/joe/jab/ (numeric
+    #     order; frames may repeat — an out-and-back punch cycle). Shared
+    #     union box + bottom anchoring, same rules as the walk. ---
+    jab_dir = os.path.join(SRC, "jab")
+    jab_crops = []
+    if os.path.isdir(jab_dir):
+        jab_src = sorted(
+            (os.path.join(jab_dir, f) for f in os.listdir(jab_dir)
+             if f.lower().endswith(".png")),
+            key=lambda p: int(os.path.splitext(os.path.basename(p))[0]))
+        if jab_src:
+            jabs = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
+                    for p in jab_src]
+            junion = None
+            for j in jabs:
+                b = content_bbox(j, alpha_min=64, min_count=6)
+                junion = b if junion is None else (
+                    min(junion[0], b[0]), min(junion[1], b[1]),
+                    max(junion[2], b[2]), max(junion[3], b[3]))
+            jab_crops = [j.crop(junion) for j in jabs]
+            s_jab = TARGET_H / (junion[3] - junion[1])
+            jcw = max(cw, round((junion[2] - junion[0]) * s_jab))
+            print(f"jab: {len(jab_crops)} frames union bbox={junion} "
+                  f"s={s_jab:.3f} canvas={jcw}x{ch}")
+            jab_out = os.path.join(OUT_ROOT, "jab")
+            os.makedirs(jab_out, exist_ok=True)
+            for f in os.listdir(jab_out):
+                if f.endswith(".png"):
+                    os.remove(os.path.join(jab_out, f))
+            for i, crop in enumerate(jab_crops):
+                c = Image.new("RGBA", (jcw, ch), (0, 0, 0, 0))
+                paste(c, crop, s_jab, jcw // 2, sharpen_pct=140.0)
+                c.save(os.path.join(jab_out, f"{i:03d}.png"), optimize=True)
+
     # --- generate the frame-path holder script ---
     lines = [
         "extends RefCounted",
@@ -230,13 +264,17 @@ def main() -> int:
     for i in range(len(walk_crops)):
         lines.append(f'\t"res://assets/characters/joe/walk/{i:03d}.png",')
     lines.append("]")
+    lines.append("const JAB := [")
+    for i in range(len(jab_crops)):
+        lines.append(f'\t"res://assets/characters/joe/jab/{i:03d}.png",')
+    lines.append("]")
     lines.append(f"const WALK_FPS := {WALK_FPS}")
     with open(FRAMES_GD, "w") as f:
         f.write("\n".join(lines) + "\n")
 
     total = sum(os.path.getsize(os.path.join(OUT_ROOT, "walk", f))
                 for f in os.listdir(os.path.join(OUT_ROOT, "walk")))
-    print(f"wrote {len(walk_crops)} walk frames + idle ({total // 1024} KB) + joe_frames.gd")
+    print(f"wrote {len(walk_crops)} walk frames + {len(jab_crops)} jab frames + idle ({total // 1024} KB) + joe_frames.gd")
     return 0
 
 
