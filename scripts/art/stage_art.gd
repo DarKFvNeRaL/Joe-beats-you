@@ -342,7 +342,7 @@ func _draw_box_fx(cam_x: float) -> void:
 		var speed := 7.0 + float(i) * 4.0  # 7s / 11s drift periods
 		var phase := 0.0 if i == 0 else 2.4
 		var fx := box_c + 0.006 * sin(_t * TAU / speed + phase)
-		var a := 0.24 + 0.07 * sin(_t * TAU / 5.0 + phase)
+		var a := 0.42 + 0.12 * sin(_t * TAU / 5.0 + phase)  # DIAGNOSTIC loud
 		var row := 1920.0 + float(i) * 200.0
 		var cy := _y3 + row * row_scale
 		var w := 140.0
@@ -358,9 +358,9 @@ func _draw_box_fx(cam_x: float) -> void:
 					Color(0, 0, 0, a))
 	# --- glow on the devil neon (on top of the shadows) ---
 	var pulse := 0.5 + 0.5 * sin(_t * TAU / 3.0)
-	var ga := 0.18 + 0.10 * pulse
-	var gw := 340.0
-	var gh := 340.0
+	var ga := 0.45 + 0.30 * pulse   # DIAGNOSTIC loud — tune down once confirmed
+	var gw := 420.0
+	var gh := 420.0
 	var gcy := _y3 + 0.7027 * _th3
 	var gcx := fmod(world_off - _s3 + 0.9505 * _tw3, _tw3)
 	if gcx < 0.0:
@@ -370,7 +370,7 @@ func _draw_box_fx(cam_x: float) -> void:
 		if x + gw * 0.5 < 0.0 or x - gw * 0.5 > float(VIEW_W):
 			continue
 		draw_texture_rect(_glow_tex, Rect2(x - gw * 0.5, gcy - gh * 0.5, gw, gh), false,
-				Color(1.0, 0.45, 0.80, ga))
+				Color(1.0, 0.55, 0.85, ga))
 
 
 func _draw_vignette() -> void:
