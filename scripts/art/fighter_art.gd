@@ -154,25 +154,24 @@ func _palette() -> Dictionary:
 
 func _draw() -> void:
 	if kind == "player":
-		# Idle AND jab contact shadow: Joe's OWN silhouette (shadow.png)
-		# squashed flat under his stance — leg-spread wide at the boots,
-		# head and guard compressed to the north — pure black at 80%
-		# opacity, mirrored with facing. Bottom edge sits 4px south of
-		# the sole line so it bleeds slightly past both boots. Plain
-		# walking keeps the baked shadow inside its own frames.
-		if not moving or attacking:
-			if _shadow_tex == null:
-				_shadow_tex = load("res://assets/characters/joe/shadow.png")
-			if _shadow_tex != null:
-				var fx := 1.0 if facing == 1 else -1.0
-				var sw := float(_shadow_tex.get_width())
-				var sh := float(_shadow_tex.get_height()) * SHADOW_SQUASH
-				draw_set_transform(Vector2(0.0, SHADOW_LIFT), 0.0,
-						Vector2(fx, 1.0))
-				draw_texture_rect(_shadow_tex,
-						Rect2(Vector2(-sw * 0.5, -sh), Vector2(sw, sh)),
-						false, Color(1.0, 1.0, 1.0, SHADOW_ALPHA))
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# Joe's OWN silhouette (shadow.png) squashed flat under him —
+		# pure black at 80% opacity, mirrored with facing — drawn in
+		# EVERY state (idle, walk, jab: user asked for "the exact same
+		# one" on the walking model too). The art node rises with
+		# jump_height, so the draw offsets by -position.y to stay
+		# planted on the ground during a jump.
+		if _shadow_tex == null:
+			_shadow_tex = load("res://assets/characters/joe/shadow.png")
+		if _shadow_tex != null:
+			var fx := 1.0 if facing == 1 else -1.0
+			var sw := float(_shadow_tex.get_width())
+			var sh := float(_shadow_tex.get_height()) * SHADOW_SQUASH
+			draw_set_transform(Vector2(0.0, SHADOW_LIFT - position.y), 0.0,
+					Vector2(fx, 1.0))
+			draw_texture_rect(_shadow_tex,
+					Rect2(Vector2(-sw * 0.5, -sh), Vector2(sw, sh)),
+					false, Color(1.0, 1.0, 1.0, SHADOW_ALPHA))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if fighter == null:
 		return
