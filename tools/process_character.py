@@ -46,6 +46,7 @@ FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
 WALK_FPS = 30.0         # assumed source fps (whole clip = one stride cycle)
 TARGET_H = 220          # on-screen height in game px (1080p)
+WALK_GROW = 1.05        # walk renders 5% larger than the mean-parity size
 IDLE_MIRROR = False     # idle art already faces RIGHT (same as the walk);
                         # setting True reverses it — user bug report #5
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
@@ -262,7 +263,7 @@ def main() -> int:
     # every mid-stride frame rendered 2-6px shorter than idle/jab —
     # "the walk looks smaller".
     mean_solid = sum(solid_hs) / len(solid_hs) if solid_hs else float(TARGET_H)
-    s_walk = TARGET_H / mean_solid
+    s_walk = TARGET_H * WALK_GROW / mean_solid
     s_jab = TARGET_H / (junion[3] - junion[1]) if junion else 1.0
     cw = max(round(idle_crop.width * s_idle),
              round((union[2] - union[0]) * s_walk),
