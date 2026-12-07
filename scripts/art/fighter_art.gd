@@ -89,9 +89,7 @@ func _update_sprite(delta: float) -> void:
 		return
 
 	_sprite.flip_h = facing == -1
-	if _shader_mat != null:
-		# Keep the key light fixed in screen space when Joe turns.
-		_shader_mat.set_shader_parameter("facing", float(facing))
+	var bob := 0.0
 
 	if attacking and attack_name == "jab" and not _jab.is_empty():
 		# Drive the jab cycle from attack progress: wind-up -> extension
@@ -108,8 +106,18 @@ func _update_sprite(delta: float) -> void:
 	else:
 		_frame_clock = 0.0
 		_sprite.texture = _idle_tex
-		# Idle breathing: subtle vertical bob.
-		_sprite.position.y = -_idle_tex.get_height() + sin(anim_time * 3.0) * 2.0
+		# Breathing is UPPER BODY ONLY (shader displaces fragments
+		# above the hip line): bobbing the node moved the feet and the
+		# baked floor shadow too — he looked like he was levitating.
+		_sprite.position.y = -_idle_tex.get_height()
+		bob = sin(anim_time * 3.0) * 2.0
+
+	if _shader_mat != null:
+		# Key light stays fixed in screen space when Joe turns; bob is
+		# non-zero only in the idle branch above.
+		_shader_mat.set_shader_parameter("facing", float(facing))
+		_shader_mat.set_shader_parameter("idle_bob", bob)
+	queue_redraw()
 
 	# Hit flash via overbright self-modulate (parent modulate carries alpha).
 	self_modulate = Color(3.0, 3.0, 3.0, 1.0) if flash else Color.WHITE
@@ -138,8 +146,16 @@ func _palette() -> Dictionary:
 
 
 func _draw() -> void:
-	# Sprite mode draws via its Sprite2D child; nothing to do here.
-	if kind == "player" or fighter == null:
+	if kind == "player":
+		# Contact shadow while idle — planted at the feet, independent
+		# of any sprite motion (the baked jab-frame shadow is faint).
+		# Drawn by the parent CanvasItem, so it sits under the sprite.
+		if not moving and not attacking:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.35))
+			draw_circle(Vector2(0.0, -4.0), 32.0, Color(0.0, 0.0, 0.0, 0.38))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if fighter == null:
 		return
 	var pal := _palette()
 	var f := float(facing)

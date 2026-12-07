@@ -32,6 +32,14 @@ uniform int stack_layers : hint_range(0, 8) = 3;
 uniform float stack_shade : hint_range(0.0, 0.5) = 0.12;
 uniform float stack_fade : hint_range(0.0, 0.5) = 0.15;
 
+// Idle breathing, upper body only: fragments above the hip line sample
+// with a small vertical offset (px, pushed by fighter_art only while
+// idle) so the fists/head/torso move while the legs, feet and the
+// baked floor shadow stay planted — a whole-sprite bob reads as
+// levitation because the shadow floats with the body.
+uniform float idle_bob = 0.0;
+uniform float idle_hip = 0.575;
+
 varying vec4 v_modulate;
 
 void vertex() {
@@ -45,13 +53,18 @@ float lum_of(vec4 c) {
 }
 
 void fragment() {
-	vec4 tex = texture(TEXTURE, UV);
+	// Upper-body idle displacement (see idle_bob/idle_hip).
+	float dy = (idle_bob != 0.0 && UV.y < idle_hip)
+		? idle_bob * TEXTURE_PIXEL_SIZE.y : 0.0;
+	vec2 uv = UV + vec2(0.0, dy);
+
+	vec4 tex = texture(TEXTURE, uv);
 	vec2 e = TEXTURE_PIXEL_SIZE;
 
-	float hR = lum_of(texture(TEXTURE, UV + vec2(e.x, 0.0)));
-	float hL = lum_of(texture(TEXTURE, UV - vec2(e.x, 0.0)));
-	float hD = lum_of(texture(TEXTURE, UV + vec2(0.0, e.y)));
-	float hU = lum_of(texture(TEXTURE, UV - vec2(0.0, e.y)));
+	float hR = lum_of(texture(TEXTURE, uv + vec2(e.x, 0.0)));
+	float hL = lum_of(texture(TEXTURE, uv - vec2(e.x, 0.0)));
+	float hD = lum_of(texture(TEXTURE, uv + vec2(0.0, e.y)));
+	float hU = lum_of(texture(TEXTURE, uv - vec2(0.0, e.y)));
 
 	// Pseudo-normal: brightness = height. Screen y grows downward,
 	// so (hU - hD) points "up" the brightness slope.
@@ -92,7 +105,7 @@ void fragment() {
 		if (i > stack_layers) {
 			break;
 		}
-		vec2 suv = UV + vec2(float(i) * TEXTURE_PIXEL_SIZE.x, 0.0);
+		vec2 suv = uv + vec2(float(i) * TEXTURE_PIXEL_SIZE.x, 0.0);
 		if (suv.x > 1.0) {
 			break;   // never clamp past the right edge (fist-at-edge frames)
 		}
