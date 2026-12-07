@@ -23,6 +23,9 @@ var _px1: Texture2D   # parallax 1: user's looping city panorama
 var _px2: Texture2D   # parallax 2: user's neon city layer (transparent sky)
 var _px3: Texture2D   # parallax 3: user's street/shops layer (fills the black band)
 var _px4: Texture2D   # parallax 4: user's road strip (bottom band, foreground)
+# --- user-requested box FX (devil-neon glow + drifting facade shadows) ---
+var _t := 0.0                      # shared clock (s)
+var _glow_tex: GradientTexture2D   # soft radial blob (runtime, no files)
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -37,6 +40,18 @@ func _ready() -> void:
 	_px2 = load("res://assets/stage/parallax2.png")
 	_px3 = load("res://assets/stage/parallax3.png")
 	_px4 = load("res://assets/stage/parallax4.png")
+
+	# FX texture generated at runtime — no files added, art untouched.
+	_glow_tex = GradientTexture2D.new()
+	var glow_gr := Gradient.new()
+	glow_gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+	glow_gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	_glow_tex.gradient = glow_gr
+	_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	_glow_tex.fill_from = Vector2(0.5, 0.5)
+	_glow_tex.fill_to = Vector2(0.5, 0.0)
+	_glow_tex.width = 128
+	_glow_tex.height = 128
 
 	var x := -2100.0
 	while x < 13200.0:
@@ -85,7 +100,9 @@ func _draw() -> void:
 	#_draw_sky(cam_x)
 	_draw_parallax1(cam_x)
 	_draw_parallax2(cam_x)
+	_t = Time.get_ticks_msec() * 0.001
 	_draw_parallax3(cam_x)
+	_draw_box_fx(cam_x)
 	_draw_parallax4(cam_x)
 	#_draw_layer_far(cam_x)
 	#_draw_layer_mid(cam_x)
@@ -298,6 +315,53 @@ func _draw_ground(cam_x: float) -> void:
 		var neon: Color = sh["neon"]
 		draw_rect(Rect2(x + 54.0, ROAD_Y, 90.0, VIEW_H - ROAD_Y), Color(neon.r, neon.g, neon.b, 0.10))
 		draw_rect(Rect2(x + sh["w"] * 0.6, ROAD_Y, 48.0, VIEW_H - ROAD_Y), Color(neon.r, neon.g, neon.b, 0.07))
+
+
+## User-requested FX: soft pulsing glow on the devil neon sign + slow
+## drifting shadows across the marked facade column. Anchors are parallax-3
+## art fractions, so both move with the building; art stays untouched.
+## Devil = asset (≈5170,1525) → fx 0.595 / fy 0.527. Shadow band = the
+## user's red box: asset x 5320-5554, rows 1230-2277.
+func _draw_box_fx(cam_x: float) -> void:
+	if _glow_tex == null or _tw3 <= 0.0:
+		return
+	var world_off := cam_x - VIEW_W * 0.5
+	var row_scale := _th3 / 2896.0
+	# --- drifting shadows on the marked facade (drawn first, under the glow) ---
+	var box_c := 0.6258                    # centre fx of the marked column
+	for i in range(2):
+		var speed := 7.0 + float(i) * 4.0  # 7s / 11s drift periods
+		var phase := 0.0 if i == 0 else 2.4
+		var fx := box_c + 0.0055 * sin(_t * TAU / speed + phase)
+		var a := 0.20 + 0.06 * sin(_t * TAU / 5.0 + phase)
+		var row := 1650.0 + float(i) * 300.0
+		var cy := _y3 + row * row_scale
+		var w := 170.0
+		var h := 330.0
+		var cx := fmod(world_off - _s3 + fx * _tw3, _tw3)
+		if cx < 0.0:
+			cx += _tw3
+		for k in range(-1, 2):
+			var x := cx + float(k) * _tw3
+			if x + w * 0.5 < 0.0 or x - w * 0.5 > float(VIEW_W):
+				continue
+			draw_texture_rect(_glow_tex, Rect2(x - w * 0.5, cy - h * 0.5, w, h), false,
+					Color(0, 0, 0, a))
+	# --- glow on the devil neon (on top of the shadows) ---
+	var pulse := 0.5 + 0.5 * sin(_t * TAU / 3.0)
+	var ga := 0.10 + 0.07 * pulse
+	var gw := 300.0
+	var gh := 300.0
+	var gcy := _y3 + 0.5266 * _th3
+	var gcx := fmod(world_off - _s3 + 0.5951 * _tw3, _tw3)
+	if gcx < 0.0:
+		gcx += _tw3
+	for k in range(-1, 2):
+		var x := gcx + float(k) * _tw3
+		if x + gw * 0.5 < 0.0 or x - gw * 0.5 > float(VIEW_W):
+			continue
+		draw_texture_rect(_glow_tex, Rect2(x - gw * 0.5, gcy - gh * 0.5, gw, gh), false,
+				Color(1.0, 0.32, 0.72, ga))
 
 
 func _draw_vignette() -> void:

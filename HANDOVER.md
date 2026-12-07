@@ -143,7 +143,10 @@ street/shops layer, factor 0.50 (user), zoom ≈2.36×, ORIGINAL file byte-for-b
 (no processing/blend — standing rule), content-anchored above its transparent
 tail; parallax 4 = `assets/stage/parallax4.png` road strip, factor 0.50 (same
 as 3), native ×1.10 (3243×270), content-bottom on the screen edge (fills game
-y 905-1080), byte-for-byte — all integer world steps; procedural sky/shops/street
+y 905-1080), byte-for-byte — all integer world steps; box FX on p3:
+soft pulsing glow on the devil neon (fx .595/fy .527) + two slow drifting
+shadow blobs on the marked facade column (fx .626, rows ~1650/1950),
+runtime-gradient only, art untouched — all integer world steps; procedural sky/shops/street
 vignette still commented out) & procedural fighters · README. (Wooden
 crates removed at the user's request, 2026-12-06 —
 `scripts/props/crate.gd` deleted.)
