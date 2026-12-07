@@ -28,8 +28,9 @@ uniform float facing = 1.0;
 // Sprite stacking: darkened copies of the sprite offset toward its
 // back (texture left = the art's back, constant under flip_h) build an
 // extruded "thickness" wall behind the fighter.
-uniform int stack_layers : hint_range(0, 8) = 5;
-uniform float stack_shade : hint_range(0.0, 0.5) = 0.18;
+uniform int stack_layers : hint_range(0, 8) = 3;
+uniform float stack_shade : hint_range(0.0, 0.5) = 0.12;
+uniform float stack_fade : hint_range(0.0, 0.5) = 0.15;
 
 varying vec4 v_modulate;
 
@@ -97,6 +98,7 @@ void fragment() {
 		}
 		vec4 s = texture(TEXTURE, suv);
 		s.rgb *= max(1.0 - stack_shade * float(i), 0.0);
+		s.a *= max(1.0 - stack_fade * float(i), 0.0);
 		vec4 pm = vec4(s.rgb * s.a, s.a);
 		acc = acc + pm * (1.0 - acc.a);
 	}
