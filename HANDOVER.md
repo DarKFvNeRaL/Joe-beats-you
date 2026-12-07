@@ -442,3 +442,32 @@ https://github.com/DarKFvNeRaL/Joe-beats-you.git`, branch **`main`**
 (`dist/`, `.godot/` are gitignored; `.svg.import` files are committed).
 Auth for pushes: classic PAT in `~/.git-credentials` (user holds the
 revocation link).
+
+## 12. Neon glow render-prime workaround (2026-12-07)
+
+**Symptom:** the oni neon glow + drifting facade shadows (`_draw_box_fx`)
+never rendered anywhere (desktop GL harness, browser, APK) although the
+code executed every frame (verified by prints), the glow texture was
+valid (128×128 radial alpha), the draw rects were on screen, and
+forced redraws worked (modulate canary).
+
+**Diagnosis (Xvfb + llvmpipe software GL, A/B paused screenshots):**
+`draw_texture_rect` / `draw_rect` calls issued from `_draw` body or
+`_draw_box_fx` were silently dropped while `p1–p4` layer draws in the
+same `_draw` pass rendered fine. The failure is sensitive to the exact
+draw sequence (adding one guarded on-screen opaque
+`draw_texture_rect(_px3, …)` inside `_draw_parallax4`'s tile loop makes
+the box FX appear; alpha-0 / off-screen / unguarded variants do not) —
+consistent with a memory-layout-sensitive bug on this GL stack, not a
+logic error.
+
+**Workaround (in `_draw_parallax4` tile loop, guarded by
+`_glow_tex != null`):** one `draw_texture_rect(_px3, Rect2(x_screen +
+world_off + 50.0, y - 400.0, 400.0, 400.0), false)` per tile. Verified
+×3 that this makes glow+shadows render (A/B diff 76,582 px in the glow
+box) and ×3 that clean code does not (0 px). The prime has never been
+observed to produce visible pixels itself.
+
+**If the glow regresses:** re-run `tools/screenshot_test.gd` harness
+(A/B paused screenshots at cam 5018) and check the glow-box diff
+(x1115–1536, y419–839) numerically — do not diagnose by eye.

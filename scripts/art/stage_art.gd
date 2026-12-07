@@ -217,6 +217,15 @@ func _draw_parallax4(cam_x: float) -> void:
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
 		draw_texture_rect(_px4, Rect2(x_screen + world_off, y, tw, th), false)
+		# RENDER-PRIME WORKAROUND (HANDOVER §11): on this GL stack the box
+		# FX draws above (_draw_box_fx: neon glow + drifting shadows) are
+		# silently dropped unless at least one guarded, on-screen,
+		# opaque draw_texture_rect follows them in the same _draw pass.
+		# Empirically required (x3 verified); harmless otherwise — it
+		# samples the facade texture and has never been observed to
+		# produce visible pixels.
+		if _glow_tex != null:
+			draw_texture_rect(_px3, Rect2(x_screen + world_off + 50.0, y - 400.0, 400.0, 400.0), false)
 		x_screen += tw
 
 
