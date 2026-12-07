@@ -2,12 +2,13 @@ extends Control
 ## On-screen touch controls (user spec: full 360° virtual stick, bottom-left,
 ## digital output — "no progressive movement" — plus A/B/C bottom-right =
 ## attack / jump / special, mirroring keyboard Z/X/C). Any tap acts as Enter
-## on menu screens (title / game over / win / paused), per user request:
-## "Tap works as enter".
+## on menu screens (title / game over / win / paused): "Tap works as enter".
 ##
-## Input arrives through _gui_input on this full-rect control: GUI dispatch
-## guarantees viewport (1920×1080 canvas) coordinates under any stretch
-## mode, and per-touch focus gives correct multi-finger routing.
+## Spawned by the InputSetup autoload on EVERY platform but invisible until
+## the first touch (desktop never produces one → keyboard play untouched).
+## Events are handled from both _input and _gui_input (idempotent guards),
+## so delivery does not depend on GUI/coordinate quirks; menu-confirm release
+## is delayed 150 ms so is_action_just_pressed cannot miss a fast tap.
 
 const STICK_C := Vector2(270.0, 820.0)
 const STICK_R := 150.0
@@ -26,6 +27,7 @@ var _stick_vec := Vector2.ZERO # digital 8-way output (drives Input actions)
 var _move_state := {"left": false, "right": false, "up": false, "down": false}
 var _btn_idx := {} # touch index -> action string
 var _menu_idx := {} # touch index -> true while it holds a menu confirm
+var _menu_release_at := -1.0 # delayed ui_accept/pause release (see header)
 
 
 func _ready() -> void:
@@ -35,7 +37,24 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+func _process(_delta: float) -> void:
+	# Release the menu confirm only after it has been held long enough for
+	# at least one physics tick to observe is_action_just_pressed.
+	if _menu_release_at >= 0.0 and Time.get_ticks_msec() * 0.001 >= _menu_release_at:
+		_menu_release_at = -1.0
+		Input.action_release("ui_accept")
+		Input.action_release("pause")
+
+
+func _input(event: InputEvent) -> void:
+	_handle_touch(event)
+
+
 func _gui_input(event: InputEvent) -> void:
+	_handle_touch(event)
+
+
+func _handle_touch(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touch_down(event.index, event.position)
@@ -51,12 +70,19 @@ func _menu_confirm_active() -> bool:
 	return GameState.phase != GameState.Phase.PLAYING or get_tree().paused
 
 
+func _arm_menu_release() -> void:
+	_menu_release_at = Time.get_ticks_msec() * 0.001 + 0.15
+
+
 func _touch_down(idx: int, pos: Vector2) -> void:
+	if not visible:
+		visible = true # first touch anywhere reveals the pad
 	if idx == _stick_idx or _btn_idx.has(idx) or _menu_idx.has(idx):
 		return
 	# Menu screens: any tap confirms (start / restart / resume).
 	if _menu_confirm_active():
 		_menu_idx[idx] = true
+		_menu_release_at = -1.0
 		Input.action_press("ui_accept")
 		if get_tree().paused:
 			Input.action_press("pause")
@@ -78,9 +104,8 @@ func _touch_down(idx: int, pos: Vector2) -> void:
 
 
 func _touch_up(idx: int) -> void:
-	if _menu_idx.erase(idx):
-		Input.action_release("ui_accept")
-		Input.action_release("pause")
+	if _menu_idx.erase(idx) and _menu_idx.is_empty():
+		_arm_menu_release()
 	if idx == _stick_idx:
 		_stick_idx = -1
 		_stick_drag = Vector2.ZERO
@@ -90,7 +115,8 @@ func _touch_up(idx: int) -> void:
 		var action: String = _btn_idx[idx]
 		_btn_idx.erase(idx)
 		Input.action_release(action)
-		Input.action_release("ui_accept")
+		if action == "attack":
+			_arm_menu_release() # A held ui_accept too
 		queue_redraw()
 
 

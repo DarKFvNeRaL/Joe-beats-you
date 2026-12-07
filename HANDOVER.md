@@ -420,11 +420,12 @@ independence/self-drift request is still parked.)
 APK (user spec: full-360 digital stick bottom-left, no progressive speed;
 A/B/C bottom-right = attack/jump/special, A also confirms `ui_accept`):
 - Touch UI: `scripts/ui/touch_controls.gd`, spawned by the `InputSetup`
-  autoload only when `DisplayServer.is_touchscreen_available()` — desktop
-  keyboard play untouched. Input routes via `_gui_input` on a full-rect
-  control (guaranteed canvas coords; `emulate_mouse_from_touch=false`).
-  **Tap = Enter on menu screens** (title/game-over/win/paused); HUD
-  overlays show "TAP TO START…" text on touch devices.
+  autoload `_ready()` on EVERY platform (pad invisible until the first
+  touch — desktop never produces one, so keyboard play is untouched).
+  Events handled in BOTH `_input` and `_gui_input` (idempotent guards);
+  menu-confirm releases are delayed 150 ms so `is_action_just_pressed`
+  cannot miss a fast tap. **Tap = Enter on menu screens** (title/
+  game-over/win/paused); HUD overlays show "TAP TO START…" on touch.
 - Export: preset `Android` in `export_presets.cfg` (arm64-v8a, debug
   keystore `~/.godot/android_debug.keystore`); editor settings live in
   `~/.config/godot/editor_settings-4.tres` (sdk `/home/user/android-sdk`,

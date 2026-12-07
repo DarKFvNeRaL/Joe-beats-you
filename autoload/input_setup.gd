@@ -5,6 +5,18 @@ extends Node
 
 const TouchControls := preload("res://scripts/ui/touch_controls.gd")
 
+func _ready() -> void:
+	# Spawn the touch pad on EVERY platform; it stays invisible until the
+	# first touch (desktop never produces one), so keyboard play is untouched.
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var pad := TouchControls.new()
+	pad.visible = false
+	layer.add_child(pad)
+	add_child(layer)
+
+
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bind("move_left", [KEY_A, KEY_LEFT])
