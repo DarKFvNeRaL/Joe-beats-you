@@ -26,6 +26,11 @@ var _px4: Texture2D   # parallax 4: user's road strip (bottom band, foreground)
 # --- user-requested box FX (devil-neon glow + drifting facade shadows) ---
 var _t := 0.0                      # shared clock (s)
 var _glow_tex: GradientTexture2D   # soft radial blob (runtime, no files)
+# parallax-3 geometry cache (set while p3 draws, reused by _draw_box_fx):
+var _s3 := 0.0
+var _tw3 := 0.0
+var _y3 := 0.0
+var _th3 := 0.0
 var _far: Array = []
 var _mid: Array = []
 var _shops: Array = []
@@ -184,6 +189,10 @@ func _draw_parallax3(cam_x: float) -> void:
 	var y := VIEW_H - th - 151.0 + tail               # content bottom ~y929 (user's red line, +8 up)
 	var scroll := fmod(roundf(cam_x * 0.50), tw)       # 50 % of camera speed (5x layer 2)
 	var world_off := cam_x - VIEW_W * 0.5
+	_s3 = scroll
+	_tw3 = tw
+	_y3 = y
+	_th3 = th
 	var x_screen := -scroll - tw
 	while x_screen < VIEW_W + tw:
 		draw_texture_rect(_px3, Rect2(x_screen + world_off, y, tw, th), false)
