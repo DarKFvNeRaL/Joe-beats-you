@@ -317,7 +317,11 @@ def main() -> int:
     #     joe_frames wraps the set with IDLE at both ends (byte-identical
     #     by construction, user requirement). ---
     jump_dir = os.path.join(SRC, "up jump no attack")
-    JUMP_SCALE_UP = {4: 1.10, 5: 1.10}   # user: these two draw small
+    # user re-asked +10% after the first round: stacked 1.10 x 1.10
+    # = 1.21x total over the raw art (raw heads 134/141 -> ~162/171
+    # vs peers 148-150 — heads now run slightly LARGE; if the tuck
+    # reads bobblehead, dial to ~1.15).
+    JUMP_SCALE_UP = {4: 1.21, 5: 1.21}
     jump_crops = []
     jump_nums = []
     jmp_union = None

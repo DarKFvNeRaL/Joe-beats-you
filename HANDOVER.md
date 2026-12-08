@@ -206,8 +206,9 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
 - **Jump animation** (`animations/joe/up jump no attack`, user-pushed
   `10f15be`): 6 frames — sources {2,3,4,5,7,8}, **source 9 dropped**
   by user (landing plays 7, 8, then idle). Sources 4 and 5 are drawn
-  ~10 % small (raw heads 134/141 vs 148–150) → painted at **1.10×**
-  (`JUMP_SCALE_UP` in the pipeline). `JUMP := [IDLE, jump/000…005,
+  ~10 % small (raw heads 134/141 vs 148–150) → painted at **1.21×**
+  (`JUMP_SCALE_UP` in the pipeline — two stacked +10 % rounds; heads
+  now run slightly large, dial to ~1.15 if the tuck reads bobblehead). `JUMP := [IDLE, jump/000…005,
   IDLE]` — literal `idle.png` at BOTH ends (user rule, byte-identical
   by construction). Frames cropped union-X + own-bottom-Y: the source
   bakes height into the airborne frames (feet 217/243 raw px above the
@@ -331,7 +332,8 @@ to idle + existing FX; enemies stay procedural).
   1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
   frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{2,3,4,5,7,8}.png`
   (1080², same native scale as jab → scaled with `s_idle`; source 9
-  dropped by user; sources 4/5 painted 1.10× — drawn ~10 % small).
+  dropped by user; sources 4/5 painted 1.21× — drawn ~10 % small,
+  two stacked +10 % rounds).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
