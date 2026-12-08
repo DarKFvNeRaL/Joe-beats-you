@@ -218,8 +218,14 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   **landing absorb** plays source 7 (0.10 s) → source 8 (0.10 s) →
   idle — it outranks walk for those 0.20 s, and a new jump/jab cancels
   it. Branch ranks jab → jump (`airborne && !attacking`) → landing
-  absorb → walk → idle. Canvas 169×230 (jump union width; bodies still
-  220 / feet 229).
+  absorb → walk → idle. **Rise skips source 2** (the crouch) — takeoff
+  goes standing → 3 → 4 → 5 (`rise_map` in `fighter_art.gd`); the file
+  and list entry stay, it's simply never displayed going up.
+  **Landing freeze:** `_on_land` sets `land_lock = 0.15` (`player.gd`)
+  — walk/lane input and jump are locked for 0.15 s (jab stays
+  allowed); if a direction is held at unlock, walk takes over
+  immediately (leftover absorb skipped, no pose-slide). Canvas
+  169×230 (jump union width; bodies still 220 / feet 229).
 - **Jab uninterruptible + frozen + armored (user choice "full armor"):**
   the `f999d47` mash-restart block is gone — while `State.ATTACK`
   input just returns (no walk/jump/special; position/lane frozen

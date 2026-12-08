@@ -31,6 +31,9 @@ const COMBO: Dictionary = {
 }
 
 
+var land_lock := 0.0   # 0.15s movement freeze after touchdown (user spec)
+
+
 func _ready() -> void:
 	team = Team.PLAYER
 	max_health = 46
@@ -46,6 +49,12 @@ func _update_control(delta: float) -> void:
 	super._update_control(delta)
 	if dead:
 		return
+
+	# Landing freeze (user): 0.15s of planted recovery after touchdown.
+	# Ticks every frame — even during a jab or hurtstun — so the window
+	# is always exactly ~0.15s from _on_land.
+	if land_lock > 0.0:
+		land_lock = maxf(land_lock - delta, 0.0)
 
 	# Uninterruptible jab + full freeze (user): while attacking, every
 	# input is ignored — no mash-restart (the 0.3467s animation always
@@ -65,8 +74,13 @@ func _update_control(delta: float) -> void:
 	)
 	if move_dir.length_squared() > 1.0:
 		move_dir = move_dir.normalized()
+	if land_lock > 0.0:
+		move_dir = Vector2.ZERO   # frozen: no walk/lane movement
 
-	if Input.is_action_just_pressed("jump") and jump_height <= 0.0 and jump_velocity <= 0.0:
+	# Jump is locomotion -> locked during the freeze; jab is not ->
+	# still allowed (it cancels the landing absorb cleanly).
+	if Input.is_action_just_pressed("jump") and land_lock <= 0.0 \
+			and jump_height <= 0.0 and jump_velocity <= 0.0:
 		jump_velocity = 990.0
 	elif Input.is_action_just_pressed("attack"):
 		if jump_height > 0.0:
@@ -84,5 +98,6 @@ func _lookup_attack(atk_name: String) -> Dictionary:
 
 
 func _on_land() -> void:
+	land_lock = 0.15   # plant: walk + jump locked for 0.15s (jab allowed)
 	if state == State.ATTACK and attack_name == "kick":
 		_finish_attack()

@@ -122,12 +122,15 @@ func _update_sprite(delta: float) -> void:
 	elif airborne and not attacking and _jump.size() >= 5:
 		# Frame from jump PHYSICS, not a clock: height + velocity sign
 		# against the apex (990^2 / 2x2940 = 166.7px). The rise maps
-		# phase 0->0.5 onto frames 0->4 (takeoff = frame 0 = idle, so
-		# the animation starts byte-identical to idle.png); past the
-		# apex the frame FREEZES on source 5 until touchdown (user spec).
+		# phase 0->0.5 onto [idle, 3, 4, 5] — source 2 (the crouch) is
+		# SKIPPED going up (user spec: takeoff goes straight from
+		# standing into the rise); takeoff is still frame 0 = idle, so
+		# the animation starts byte-identical to idle.png. Past the
+		# apex the frame FREEZES on source 5 until touchdown.
 		var hn := clampf(jump_h / 166.7, 0.0, 1.0)
 		var phase := 0.5 * hn if jump_v > 0.0 else 1.0 - 0.5 * hn
-		var jidx := mini(int(round(phase * 8.0)), 4)
+		var rise_map: Array[int] = [0, 2, 3, 4]
+		var jidx := rise_map[mini(int(round(phase * 6.0)), 3)]
 		_sprite.texture = _jump[jidx]
 		_sprite.position.y = -_sprite.texture.get_height()
 		_frame_clock = 0.0
@@ -144,6 +147,12 @@ func _update_sprite(delta: float) -> void:
 	if not picked and _recovery_t >= 0.0:
 		if attacking:
 			_recovery_t = -1.0    # kick owns the pose; drop the absorb
+		elif moving:
+			# Lock expired with a direction held -> walk takes over at
+			# once (leftover absorb skipped, no pose-slide). `moving` is
+			# state-based and the lock forces state IDLE, so this can
+			# only fire after the 0.15s unlock.
+			_recovery_t = -1.0
 		else:
 			_recovery_t += delta
 			if _recovery_t < 0.20 and _jump.size() >= 7:
