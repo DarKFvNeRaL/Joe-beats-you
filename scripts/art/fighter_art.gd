@@ -49,6 +49,8 @@ var _walk: Array = []
 var _jab: Array = []
 var _jump: Array = []
 var _frame_clock := 0.0
+var _prev_air := false       # airborne last tick (landing-edge detector)
+var _recovery_t := -1.0      # s since touchdown; <0 = no landing absorb
 
 
 func _setup_mode() -> void:
@@ -105,6 +107,8 @@ func _update_sprite(delta: float) -> void:
 	_sprite.flip_h = facing == -1
 	var bob := 0.0
 
+	var picked := false   # a branch below chose a texture this tick
+
 	if attacking and attack_name == "jab" and not _jab.is_empty():
 		# Drive the jab cycle from attack progress: wind-up -> extension
 		# (peak lands inside the active hit window) -> recover.
@@ -112,31 +116,58 @@ func _update_sprite(delta: float) -> void:
 		_sprite.texture = _jab[jidx]
 		_sprite.position.y = -_sprite.texture.get_height()
 		_frame_clock = 0.0
-	elif airborne and not attacking and not _jump.is_empty():
+		_prev_air = false
+		_recovery_t = -1.0
+		picked = true
+	elif airborne and not attacking and _jump.size() >= 5:
 		# Frame from jump PHYSICS, not a clock: height + velocity sign
-		# against the apex (990^2 / 2x2940 = 166.7px). Takeoff -> phase
-		# 0 -> frame 0 = IDLE, apex -> middle, touchdown -> phase 1 ->
-		# last = IDLE (the JUMP list wraps the source frames with idle.png
-		# at both ends — byte-identical by construction, user rule).
+		# against the apex (990^2 / 2x2940 = 166.7px). The rise maps
+		# phase 0->0.5 onto frames 0->4 (takeoff = frame 0 = idle, so
+		# the animation starts byte-identical to idle.png); past the
+		# apex the frame FREEZES on source 5 until touchdown (user spec).
 		var hn := clampf(jump_h / 166.7, 0.0, 1.0)
 		var phase := 0.5 * hn if jump_v > 0.0 else 1.0 - 0.5 * hn
-		var jidx := int(round(phase * float(_jump.size() - 1)))
+		var jidx := mini(int(round(phase * 8.0)), 4)
 		_sprite.texture = _jump[jidx]
 		_sprite.position.y = -_sprite.texture.get_height()
 		_frame_clock = 0.0
-	elif moving and not _walk.is_empty():
-		_frame_clock += delta * FRAMES.WALK_FPS
-		var idx := int(_frame_clock) % _walk.size()
-		_sprite.texture = _walk[idx]
-		_sprite.position.y = -_sprite.texture.get_height()
-	else:
-		_frame_clock = 0.0
-		_sprite.texture = _idle_tex
-		# Breathing is UPPER BODY ONLY (shader displaces fragments
-		# above the hip line): bobbing the node moved the feet and the
-		# baked floor shadow too — he looked like he was levitating.
-		_sprite.position.y = -_idle_tex.get_height()
-		bob = sin(anim_time * 3.0) * 2.0
+		_prev_air = true
+		_recovery_t = -1.0
+		picked = true
+
+	# Grounded landing absorb (user spec): touchdown -> source 7 for
+	# 0.10s -> source 8 for 0.10s -> normal idle/walk. A new jump or
+	# jab cancels it (the branches above already won and cleared it).
+	if not picked and _prev_air:
+		_prev_air = false
+		_recovery_t = 0.0
+	if not picked and _recovery_t >= 0.0:
+		if attacking:
+			_recovery_t = -1.0    # kick owns the pose; drop the absorb
+		else:
+			_recovery_t += delta
+			if _recovery_t < 0.20 and _jump.size() >= 7:
+				_sprite.texture = _jump[5 if _recovery_t < 0.10 else 6]
+				_sprite.position.y = -_sprite.texture.get_height()
+				_frame_clock = 0.0
+				picked = true
+			else:
+				_recovery_t = -1.0
+
+	if not picked:
+		if moving and not _walk.is_empty():
+			_frame_clock += delta * FRAMES.WALK_FPS
+			var idx := int(_frame_clock) % _walk.size()
+			_sprite.texture = _walk[idx]
+			_sprite.position.y = -_sprite.texture.get_height()
+		else:
+			_frame_clock = 0.0
+			_sprite.texture = _idle_tex
+			# Breathing is UPPER BODY ONLY (shader displaces fragments
+			# above the hip line): bobbing the node moved the feet and the
+			# baked floor shadow too — he looked like he was levitating.
+			_sprite.position.y = -_idle_tex.get_height()
+			bob = sin(anim_time * 3.0) * 2.0
 
 	if _shader_mat != null:
 		# Key light stays fixed in screen space when Joe turns; bob is

@@ -204,18 +204,22 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   Rejected along the way: ellipse blob "too basic", full southward
   silhouette cast (reverted), 0.494 opacity "still transparent".
 - **Jump animation** (`animations/joe/up jump no attack`, user-pushed
-  `10f15be`): 7 palindromic frames (2≡9, 3≡8, 4≡7 byte-identical, no
-  standing frame in the set). `JUMP := [IDLE, jump/000…006, IDLE]` —
-  the list wraps the set with literal `idle.png` at BOTH ends, so
-  takeoff/touchdown are byte-identical to idle by construction (user
-  rule). Frames are cropped union-X + own-bottom-Y: the source bakes
-  height into the airborne frames (feet 217/243 raw px above the
+  `10f15be`): 6 frames — sources {2,3,4,5,7,8}, **source 9 dropped**
+  by user (landing plays 7, 8, then idle). Sources 4 and 5 are drawn
+  ~10 % small (raw heads 134/141 vs 148–150) → painted at **1.10×**
+  (`JUMP_SCALE_UP` in the pipeline). `JUMP := [IDLE, jump/000…005,
+  IDLE]` — literal `idle.png` at BOTH ends (user rule, byte-identical
+  by construction). Frames cropped union-X + own-bottom-Y: the source
+  bakes height into the airborne frames (feet 217/243 raw px above the
   ground line), which would double-count against the physics node —
-  stripping it makes the node provide ALL the lift. Playback is
-  physics-phase (height + velocity sign vs apex 166.7 px), not a
-  clock; branch ranks jab → jump (`airborne && !attacking`) → walk →
-  idle. Canvas grew 162→169 (jump union width; idle/jab/walk
-  recentered at the same cx, bodies still 220 / feet 229).
+  stripping it makes the node provide ALL the lift. Playback: the rise
+  maps phase 0→0.5 onto frames 0→4 (takeoff = idle, apex = source 5)
+  and then **freezes on frame 5 for the whole descent**; on touchdown a
+  **landing absorb** plays source 7 (0.10 s) → source 8 (0.10 s) →
+  idle — it outranks walk for those 0.20 s, and a new jump/jab cancels
+  it. Branch ranks jab → jump (`airborne && !attacking`) → landing
+  absorb → walk → idle. Canvas 169×230 (jump union width; bodies still
+  220 / feet 229).
 - **Jab uninterruptible + frozen + armored (user choice "full armor"):**
   the `f999d47` mash-restart block is gone — while `State.ATTACK`
   input just returns (no walk/jump/special; position/lane frozen
@@ -319,8 +323,9 @@ to idle + existing FX; enemies stay procedural).
   `animations/joe/jab/1.png` (`idle_from_jab`, byte-identical to
   `jab/000.png`)), `animations/joe/walking/0021-0077.png` (transparent
   1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
-  frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{2,3,4,5,7,8,9}.png`
-  (1080², same native scale as jab → scaled with `s_idle`; palindromic).
+  frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{2,3,4,5,7,8}.png`
+  (1080², same native scale as jab → scaled with `s_idle`; source 9
+  dropped by user; sources 4/5 painted 1.10× — drawn ~10 % small).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
@@ -348,7 +353,7 @@ to idle + existing FX; enemies stay procedural).
   alpha byte-identical + 0 changed px outside the mask.
 - Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
 - Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png` +
-  `jab/000-006.png` + `jump/000-006.png` + **`shadow.png`** (idle
+  `jab/000-006.png` + `jump/000-005.png` + **`shadow.png`** (idle
   silhouette, pure black, blurred — the runtime contact shadow,
   §4 Pass 5), all on one shared canvas (169×230, ~2 MB) +
   regenerates `scripts/art/joe_frames.gd` (path constants + `WALK_FPS
