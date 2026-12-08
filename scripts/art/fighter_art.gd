@@ -49,8 +49,8 @@ var _walk: Array = []
 var _jab: Array = []
 var _jump: Array = []
 var _frame_clock := 0.0
-var _prev_air := false       # airborne last tick (landing-edge detector)
-var _recovery_t := -1.0      # s since touchdown; <0 = no landing absorb
+var land_t := -1.0           # s since touchdown, physics-synced by
+                             # fighter from anim_time (<0 = airborne)
 
 
 func _setup_mode() -> void:
@@ -116,52 +116,34 @@ func _update_sprite(delta: float) -> void:
 		_sprite.texture = _jab[jidx]
 		_sprite.position.y = -_sprite.texture.get_height()
 		_frame_clock = 0.0
-		_prev_air = false
-		_recovery_t = -1.0
 		picked = true
-	elif airborne and not attacking and _jump.size() >= 5:
+	elif airborne and not attacking and _jump.size() >= 4:
 		# Frame from jump PHYSICS, not a clock: height + velocity sign
 		# against the apex (990^2 / 2x2940 = 166.7px). The rise maps
-		# phase 0->0.5 onto [idle, 3, 4, 5] — source 2 (the crouch) is
-		# SKIPPED going up (user spec: takeoff goes straight from
-		# standing into the rise); takeoff is still frame 0 = idle, so
-		# the animation starts byte-identical to idle.png. Past the
-		# apex the frame FREEZES on source 5 until touchdown.
+		# phase 0->0.5 onto frames 0->3 (takeoff = frame 0 = idle, so
+		# the animation starts byte-identical to idle.png); past the
+		# apex the frame FREEZES on source 3 until touchdown (user
+		# spec: "frame 3 is the one to freeze in mid air").
 		var hn := clampf(jump_h / 166.7, 0.0, 1.0)
 		var phase := 0.5 * hn if jump_v > 0.0 else 1.0 - 0.5 * hn
-		var rise_map: Array[int] = [0, 2, 3, 4]
-		var jidx := rise_map[mini(int(round(phase * 6.0)), 3)]
+		var jidx := mini(int(round(phase * 6.0)), 3)
 		_sprite.texture = _jump[jidx]
 		_sprite.position.y = -_sprite.texture.get_height()
 		_frame_clock = 0.0
-		_prev_air = true
-		_recovery_t = -1.0
 		picked = true
 
-	# Grounded landing absorb (user spec): touchdown -> source 7 for
-	# 0.10s -> source 8 for 0.10s -> normal idle/walk. A new jump or
-	# jab cancels it (the branches above already won and cleared it).
-	if not picked and _prev_air:
-		_prev_air = false
-		_recovery_t = 0.0
-	if not picked and _recovery_t >= 0.0:
-		if attacking:
-			_recovery_t = -1.0    # kick owns the pose; drop the absorb
-		elif moving:
-			# Lock expired with a direction held -> walk takes over at
-			# once (leftover absorb skipped, no pose-slide). `moving` is
-			# state-based and the lock forces state IDLE, so this can
-			# only fire after the 0.15s unlock.
-			_recovery_t = -1.0
-		else:
-			_recovery_t += delta
-			if _recovery_t < 0.20 and _jump.size() >= 7:
-				_sprite.texture = _jump[5 if _recovery_t < 0.10 else 6]
-				_sprite.position.y = -_sprite.texture.get_height()
-				_frame_clock = 0.0
-				picked = true
-			else:
-				_recovery_t = -1.0
+	# Grounded landing absorb (user spec): touchdown -> source 4 for
+	# 0.10s -> source 5 for 0.10s -> idle. `land_t` is physics-synced
+	# (fighter pushes it), so both frames land exactly on time even on
+	# a moving unlock: `moving` can only become true after the 0.15s
+	# lock, and then walk takes over at once (leftover absorb skipped,
+	# no pose-slide).
+	if not picked and land_t >= 0.0 and land_t < 0.20 \
+			and not attacking and not moving and _jump.size() >= 6:
+		_sprite.texture = _jump[4 if land_t < 0.10 else 5]
+		_sprite.position.y = -_sprite.texture.get_height()
+		_frame_clock = 0.0
+		picked = true
 
 	if not picked:
 		if moving and not _walk.is_empty():

@@ -306,30 +306,25 @@ def main() -> int:
             jab_crops = [j.crop(junion) for j in jabs]
             print(f"jab: {len(jab_crops)} frames union bbox={junion}")
 
-    # --- jump ("up jump no attack", user-pushed 10f15be): 6 frames
-    #     (source 9 DROPPED by user — landing plays 7, 8, then idle),
+    # --- jump ("up jump no attack"): user's NEW 5-frame set (delivered
+    #     2026-12-08, replaces the old raws) — a renumbered subset of
+    #     the same art: 1≡5 (extend), 2 (apex), 3 (tuck), 4 (crouch).
     #     1080² — the SAME native scale as jab/idle, so scale with
-    #     s_idle (standing character scale; the set is tucked poses,
-    #     never scale from its own union or the character inflates).
-    #     Sources 4 and 5 are drawn ~10% small vs the rest (raw heads
-    #     134/141 vs 148-150) → painted at 1.10x (JUMP_SCALE_UP).
+    #     s_idle (never scale from the union or the character inflates).
+    #     Frames 2 and 3 are drawn ~10% small (raw heads 141/134 vs
+    #     148-150) → painted at 1.15x (JUMP_SCALE_UP, user spec).
     #     No standing frame in the set — the endpoints come from idle:
     #     joe_frames wraps the set with IDLE at both ends (byte-identical
     #     by construction, user requirement). ---
     jump_dir = os.path.join(SRC, "up jump no attack")
-    # user re-asked +10% after the first round: stacked 1.10 x 1.10
-    # = 1.21x total over the raw art (raw heads 134/141 -> ~162/171
-    # vs peers 148-150 — heads now run slightly LARGE; if the tuck
-    # reads bobblehead, dial to ~1.15).
-    JUMP_SCALE_UP = {4: 1.21, 5: 1.21}
+    JUMP_SCALE_UP = {2: 1.15, 3: 1.15}   # user: frames 2,3 +15%
     jump_crops = []
     jump_nums = []
     jmp_union = None
     if os.path.isdir(jump_dir):
         jump_src = sorted(
             (os.path.join(jump_dir, f) for f in os.listdir(jump_dir)
-             if f.lower().endswith(".png")
-             and int(os.path.splitext(f)[0]) != 9),
+             if f.lower().endswith(".png")),
             key=lambda p: int(os.path.splitext(os.path.basename(p))[0]))
         if jump_src:
             jump_nums = [int(os.path.splitext(os.path.basename(p))[0])

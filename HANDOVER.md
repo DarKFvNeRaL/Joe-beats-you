@@ -203,30 +203,29 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   `-position.y` so it stays planted while a jump lifts the node.
   Rejected along the way: ellipse blob "too basic", full southward
   silhouette cast (reverted), 0.494 opacity "still transparent".
-- **Jump animation** (`animations/joe/up jump no attack`, user-pushed
-  `10f15be`): 6 frames — sources {2,3,4,5,7,8}, **source 9 dropped**
-  by user (landing plays 7, 8, then idle). Sources 4 and 5 are drawn
-  ~10 % small (raw heads 134/141 vs 148–150) → painted at **1.21×**
-  (`JUMP_SCALE_UP` in the pipeline — two stacked +10 % rounds; heads
-  now run slightly large, dial to ~1.15 if the tuck reads bobblehead). `JUMP := [IDLE, jump/000…005,
-  IDLE]` — literal `idle.png` at BOTH ends (user rule, byte-identical
-  by construction). Frames cropped union-X + own-bottom-Y: the source
-  bakes height into the airborne frames (feet 217/243 raw px above the
-  ground line), which would double-count against the physics node —
-  stripping it makes the node provide ALL the lift. Playback: the rise
-  maps phase 0→0.5 onto frames 0→4 (takeoff = idle, apex = source 5)
-  and then **freezes on frame 5 for the whole descent**; on touchdown a
-  **landing absorb** plays source 7 (0.10 s) → source 8 (0.10 s) →
-  idle — it outranks walk for those 0.20 s, and a new jump/jab cancels
-  it. Branch ranks jab → jump (`airborne && !attacking`) → landing
-  absorb → walk → idle. **Rise skips source 2** (the crouch) — takeoff
-  goes standing → 3 → 4 → 5 (`rise_map` in `fighter_art.gd`); the file
-  and list entry stay, it's simply never displayed going up.
-  **Landing freeze:** `_on_land` sets `land_lock = 0.15` (`player.gd`)
-  — walk/lane input and jump are locked for 0.15 s (jab stays
-  allowed); if a direction is held at unlock, walk takes over
-  immediately (leftover absorb skipped, no pose-slide). Canvas
-  169×230 (jump union width; bodies still 220 / feet 229).
+- **Jump animation** (`animations/joe/up jump no attack`): user's
+  **new 5-frame set** (delivered 2026-12-08, replaced the old raws;
+  old set remains in git history at `10f15be`). Renumbered subset of
+  the same art: **1≡5** (extend, md5), 2 (apex), 3 (tuck), 4 (crouch).
+  Frames 2 and 3 are drawn ~10 % small (raw heads 141/134 vs 148–150)
+  → painted at **1.15×** (`JUMP_SCALE_UP = {2: 1.15, 3: 1.15}`).
+  `JUMP := [IDLE, jump/000…004, IDLE]` — literal `idle.png` at BOTH
+  ends (user rule, byte-identical by construction). Frames cropped
+  union-X + own-bottom-Y: frames 2/3 bake height into the raws (feet
+  216/242 px above the ground line) — stripping it makes the physics
+  node provide ALL the lift. Playback: rise maps phase 0→0.5 onto
+  frames 0→3 (takeoff = idle) and then **freezes on source 3 for the
+  whole descent** (user: "frame 3 is the one to freeze in mid air");
+  on touchdown the **landing absorb** plays source 4 (0.10 s) →
+  source 5 (0.10 s) → idle, driven by **`art.land_t`** (physics-synced
+  from `anim_time` in `fighter.gd` — a render-side timer lagged and
+  could skip source 5). Branch ranks jab → jump (`airborne &&
+  !attacking`) → landing absorb → walk → idle. **Landing freeze:**
+  `_on_land` sets `land_lock = 0.15` (`player.gd`) — walk/lane and
+  jump locked 0.15 s (jab allowed); direction held at unlock → walk
+  takes over at once (leftover absorb skipped, no pose-slide; source
+  5 shows [0.10, 0.15] on a moving unlock). Canvas 169×230 (bodies
+  still 220 / feet 229).
 - **Jab uninterruptible + frozen + armored (user choice "full armor"):**
   the `f999d47` mash-restart block is gone — while `State.ATTACK`
   input just returns (no walk/jump/special; position/lane frozen
@@ -330,10 +329,10 @@ to idle + existing FX; enemies stay procedural).
   `animations/joe/jab/1.png` (`idle_from_jab`, byte-identical to
   `jab/000.png`)), `animations/joe/walking/0021-0077.png` (transparent
   1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
-  frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{2,3,4,5,7,8}.png`
-  (1080², same native scale as jab → scaled with `s_idle`; source 9
-  dropped by user; sources 4/5 painted 1.21× — drawn ~10 % small,
-  two stacked +10 % rounds).
+  frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{1,2,3,4,5}.png`
+  (1080², same native scale as jab → scaled with `s_idle`; the user's
+  new 5-frame set replacing the old raws; frames 2/3 painted 1.15× —
+  drawn ~10 % small).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
@@ -361,7 +360,7 @@ to idle + existing FX; enemies stay procedural).
   alpha byte-identical + 0 changed px outside the mask.
 - Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
 - Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png` +
-  `jab/000-006.png` + `jump/000-005.png` + **`shadow.png`** (idle
+  `jab/000-006.png` + `jump/000-004.png` + **`shadow.png`** (idle
   silhouette, pure black, blurred — the runtime contact shadow,
   §4 Pass 5), all on one shared canvas (169×230, ~2 MB) +
   regenerates `scripts/art/joe_frames.gd` (path constants + `WALK_FPS

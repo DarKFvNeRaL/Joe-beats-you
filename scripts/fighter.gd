@@ -36,6 +36,8 @@ var facing: int = 1
 var lane_y: float = 825.0
 var jump_height: float = 0.0
 var jump_velocity: float = 0.0
+var _was_air := false        # landing-edge detector for art.land_t
+var _land_anchor := 0.0      # anim_time at touchdown
 var move_dir := Vector2.ZERO
 var knockback := Vector2.ZERO
 var hurt_timer := 0.0
@@ -324,6 +326,17 @@ func _update_visual() -> void:
 	art.airborne = jump_height > 1.5
 	art.jump_h = jump_height
 	art.jump_v = jump_velocity
+	# Physics-synced landing clock for the art's landing absorb
+	# (render-side timers lagged a frame and could skip source 5).
+	if art.airborne:
+		_was_air = true
+		art.land_t = -1.0
+	elif _was_air:
+		_was_air = false
+		_land_anchor = anim_time
+		art.land_t = 0.0
+	elif art.land_t >= 0.0:
+		art.land_t = anim_time - _land_anchor
 
 	var depth_n := clampf((lane_y - lane_top) / maxf(lane_bottom - lane_top, 1.0), 0.0, 1.0)
 	var depth_scale := lerpf(0.90, 1.15, depth_n)

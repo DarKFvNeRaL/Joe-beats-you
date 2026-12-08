@@ -76,7 +76,6 @@ const JUMP := [
 	"res://assets/characters/joe/jump/002.png",
 	"res://assets/characters/joe/jump/003.png",
 	"res://assets/characters/joe/jump/004.png",
-	"res://assets/characters/joe/jump/005.png",
 	"res://assets/characters/joe/idle.png",
 ]
 const WALK_FPS := 45.0
