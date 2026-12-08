@@ -35,6 +35,8 @@ var attack_active := false
 var attack_progress := 0.0
 var attack_name := ""
 var airborne := false
+var jump_h := 0.0     # jump height in px (pushed by fighter.gd)
+var jump_v := 0.0     # jump velocity (sign = rise/fall, drives frame phase)
 var flash := false
 var anim_time := 0.0
 
@@ -45,6 +47,7 @@ var _shader_mat: ShaderMaterial
 var _idle_tex: Texture2D
 var _walk: Array = []
 var _jab: Array = []
+var _jump: Array = []
 var _frame_clock := 0.0
 
 
@@ -59,6 +62,10 @@ func _setup_mode() -> void:
 		var jt: Texture2D = load(path)
 		if jt != null:
 			_jab.append(jt)
+	for path in FRAMES.JUMP:
+		var jt: Texture2D = load(path)
+		if jt != null:
+			_jump.append(jt)
 	if _idle_tex == null:
 		push_warning("Joe sprites missing — run tools/process_character.py")
 		return
@@ -103,6 +110,18 @@ func _update_sprite(delta: float) -> void:
 		# (peak lands inside the active hit window) -> recover.
 		var jidx := int(clampf(attack_progress, 0.0, 0.999) * float(_jab.size()))
 		_sprite.texture = _jab[jidx]
+		_sprite.position.y = -_sprite.texture.get_height()
+		_frame_clock = 0.0
+	elif airborne and not attacking and not _jump.is_empty():
+		# Frame from jump PHYSICS, not a clock: height + velocity sign
+		# against the apex (990^2 / 2x2940 = 166.7px). Takeoff -> phase
+		# 0 -> frame 0 = IDLE, apex -> middle, touchdown -> phase 1 ->
+		# last = IDLE (the JUMP list wraps the source frames with idle.png
+		# at both ends — byte-identical by construction, user rule).
+		var hn := clampf(jump_h / 166.7, 0.0, 1.0)
+		var phase := 0.5 * hn if jump_v > 0.0 else 1.0 - 0.5 * hn
+		var jidx := int(round(phase * float(_jump.size() - 1)))
+		_sprite.texture = _jump[jidx]
 		_sprite.position.y = -_sprite.texture.get_height()
 		_frame_clock = 0.0
 	elif moving and not _walk.is_empty():

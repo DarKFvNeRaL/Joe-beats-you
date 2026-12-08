@@ -322,6 +322,8 @@ func _update_visual() -> void:
 	art.anim_time = anim_time
 	art.flash = flash_timer > 0.0
 	art.airborne = jump_height > 1.5
+	art.jump_h = jump_height
+	art.jump_v = jump_velocity
 
 	var depth_n := clampf((lane_y - lane_top) / maxf(lane_bottom - lane_top, 1.0), 0.0, 1.0)
 	var depth_scale := lerpf(0.90, 1.15, depth_n)

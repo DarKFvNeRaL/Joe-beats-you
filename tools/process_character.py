@@ -306,6 +306,41 @@ def main() -> int:
             jab_crops = [j.crop(junion) for j in jabs]
             print(f"jab: {len(jab_crops)} frames union bbox={junion}")
 
+    # --- jump ("up jump no attack", user-pushed 10f15be): 7 frames
+    #     1080² — the SAME native scale as jab/idle, so scale with
+    #     s_idle (standing character scale; the set is tucked poses,
+    #     never scale from its own union or the character inflates).
+    #     Source is palindromic (2≡9, 3≡8, 4≡7 byte-identical) with no
+    #     standing frame — the endpoints come from idle: joe_frames
+    #     wraps the set with IDLE at both ends (byte-identical by
+    #     construction, user requirement). ---
+    jump_dir = os.path.join(SRC, "up jump no attack")
+    jump_crops = []
+    jmp_union = None
+    if os.path.isdir(jump_dir):
+        jump_src = sorted(
+            (os.path.join(jump_dir, f) for f in os.listdir(jump_dir)
+             if f.lower().endswith(".png")),
+            key=lambda p: int(os.path.splitext(os.path.basename(p))[0]))
+        if jump_src:
+            jumps = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
+                     for p in jump_src]
+            jboxes = []
+            for j in jumps:
+                b = content_bbox(j, alpha_min=64, min_count=6)
+                jboxes.append(b)
+                jmp_union = b if jmp_union is None else (
+                    min(jmp_union[0], b[0]), min(jmp_union[1], b[1]),
+                    max(jmp_union[2], b[2]), max(jmp_union[3], b[3]))
+            # Union X (shared horizontal pose alignment) + OWN-bottom Y:
+            # the source bakes height INTO the airborne frames (feet
+            # 217/243 raw px above the ground line) — bottom-anchoring
+            # each frame's own bbox strips that, so the physics node
+            # provides ALL the lift (no double-counted jump height).
+            jump_crops = [j.crop((jmp_union[0], b[1], jmp_union[2], b[3]))
+                          for j, b in zip(jumps, jboxes)]
+            print(f"jump: {len(jump_crops)} frames union bbox={jmp_union}")
+
     # --- NEW idle pose = jab frame 1, run through the exact same
     #     crop/scale/sharpen path as the jab set: identical palette,
     #     the baked floor shadow comes along, and the output is
@@ -334,7 +369,8 @@ def main() -> int:
     s_jab = TARGET_H / (junion[3] - junion[1]) if junion else 1.0
     cw = max(round(idle_crop.width * s_idle),
              round((union[2] - union[0]) * s_walk * WALK_FAT),
-             round((junion[2] - junion[0]) * s_jab) if junion else 0)
+             round((junion[2] - junion[0]) * s_jab) if junion else 0,
+             round((jmp_union[2] - jmp_union[0]) * s_idle) if jmp_union else 0)
     # Canvas must fit the tallest stride frame once the mean is
     # matched (gait peak exceeds TARGET_H). Idle/jab bodies stay
     # exactly TARGET_H — feet anchor at the canvas bottom, so their
@@ -392,6 +428,18 @@ def main() -> int:
             paste(c, crop, s_jab, cw // 2, sharpen_pct=140.0)
             c.save(os.path.join(jab_out, f"{i:03d}.png"), optimize=True)
 
+    # --- jump output: same canvas/anchor, s_idle (standing scale) ---
+    if jump_crops:
+        jump_out = os.path.join(OUT_ROOT, "jump")
+        os.makedirs(jump_out, exist_ok=True)
+        for f in os.listdir(jump_out):
+            if f.endswith(".png"):
+                os.remove(os.path.join(jump_out, f))
+        for i, crop in enumerate(jump_crops):
+            c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            paste(c, crop, s_idle, cw // 2, sharpen_pct=140.0)
+            c.save(os.path.join(jump_out, f"{i:03d}.png"), optimize=True)
+
     # --- generate the frame-path holder script ---
     lines = [
         "extends RefCounted",
@@ -405,6 +453,14 @@ def main() -> int:
     lines.append("const JAB := [")
     for i in range(len(jab_crops)):
         lines.append(f'\t"res://assets/characters/joe/jab/{i:03d}.png",')
+    lines.append("]")
+    # JUMP wraps the source frames with IDLE at BOTH ends so takeoff
+    # and touchdown are byte-identical to the idle pose (user rule).
+    lines.append("const JUMP := [")
+    lines.append('\t"res://assets/characters/joe/idle.png",')
+    for i in range(len(jump_crops)):
+        lines.append(f'\t"res://assets/characters/joe/jump/{i:03d}.png",')
+    lines.append('\t"res://assets/characters/joe/idle.png",')
     lines.append("]")
     lines.append(f"const WALK_FPS := {WALK_FPS}")
     with open(FRAMES_GD, "w") as f:

@@ -203,6 +203,19 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   `-position.y` so it stays planted while a jump lifts the node.
   Rejected along the way: ellipse blob "too basic", full southward
   silhouette cast (reverted), 0.494 opacity "still transparent".
+- **Jump animation** (`animations/joe/up jump no attack`, user-pushed
+  `10f15be`): 7 palindromic frames (2≡9, 3≡8, 4≡7 byte-identical, no
+  standing frame in the set). `JUMP := [IDLE, jump/000…006, IDLE]` —
+  the list wraps the set with literal `idle.png` at BOTH ends, so
+  takeoff/touchdown are byte-identical to idle by construction (user
+  rule). Frames are cropped union-X + own-bottom-Y: the source bakes
+  height into the airborne frames (feet 217/243 raw px above the
+  ground line), which would double-count against the physics node —
+  stripping it makes the node provide ALL the lift. Playback is
+  physics-phase (height + velocity sign vs apex 166.7 px), not a
+  clock; branch ranks jab → jump (`airborne && !attacking`) → walk →
+  idle. Canvas grew 162→169 (jump union width; idle/jab/walk
+  recentered at the same cx, bodies still 220 / feet 229).
 - **Jab uninterruptible + frozen + armored (user choice "full armor"):**
   the `f999d47` mash-restart block is gone — while `State.ATTACK`
   input just returns (no walk/jump/special; position/lane frozen
@@ -306,7 +319,8 @@ to idle + existing FX; enemies stay procedural).
   `animations/joe/jab/1.png` (`idle_from_jab`, byte-identical to
   `jab/000.png`)), `animations/joe/walking/0021-0077.png` (transparent
   1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
-  frame 5; 8 ≡ 1).
+  frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{2,3,4,5,7,8,9}.png`
+  (1080², same native scale as jab → scaled with `s_idle`; palindromic).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
@@ -334,10 +348,11 @@ to idle + existing FX; enemies stay procedural).
   alpha byte-identical + 0 changed px outside the mask.
 - Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
 - Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png` +
-  `jab/000-006.png` + **`shadow.png`** (idle silhouette, pure black,
-  blurred — the runtime contact shadow, §4 Pass 5), all on one shared
-  canvas (162×230, ~2 MB) + regenerates `scripts/art/joe_frames.gd`
-  (path constants + `WALK_FPS = 30`).
+  `jab/000-006.png` + `jump/000-006.png` + **`shadow.png`** (idle
+  silhouette, pure black, blurred — the runtime contact shadow,
+  §4 Pass 5), all on one shared canvas (169×230, ~2 MB) +
+  regenerates `scripts/art/joe_frames.gd` (path constants + `WALK_FPS
+  = 45` + `JUMP` list wrapped with IDLE at both ends).
 - **Cycle = the WHOLE clip, 57 frames 0021→0077** (frame 0077 ≈ 0021, seam
   diff at the consecutive-frame level). The earlier "period 25" detection
   was wrong: one stride is ~56 frames (together → one leg leads → together
