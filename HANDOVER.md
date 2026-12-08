@@ -189,10 +189,10 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   belt) displace fragments ABOVE the hip; legs, feet and the shadow
   stay planted. The old whole-sprite bob moved the baked shadow too —
   user: "he is levitating".
-- **Walk sizing:** `WALK_GROW = 1.027425` (mean-solid body → +3 % over
-  parity) and `WALK_FAT = 1.02` (walk-only width pass at source res
-  before the BOX downscale — idle/jab widths untouched). Canvas
-  162×230, feet row-aligned; idle/jab bodies exactly 220 tall.
+- **Walk sizing:** `WALK_GROW`/`WALK_FAT` patches **REVERTED to 1.0**
+  (2026-12-08 — user delivers pre-sized frames for everything; walk
+  briefly reads ~219 tall until they arrive). Canvas 169×230, feet
+  row-aligned; idle/jab bodies exactly 220 tall.
 - **Walk skin tone matched** to idle/jab (`match_skin_frame`): one gain
   per frame from the head zone, applied to skin-mask pixels only —
   alpha byte-identical, 0 changed px outside the mask.
@@ -207,8 +207,9 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   **new 5-frame set** (delivered 2026-12-08, replaced the old raws;
   old set remains in git history at `10f15be`). Renumbered subset of
   the same art: **1≡5** (extend, md5), 2 (apex), 3 (tuck), 4 (crouch).
-  Frames 2 and 3 are drawn ~10 % small (raw heads 141/134 vs 148–150)
-  → painted at **1.15×** (`JUMP_SCALE_UP = {2: 1.15, 3: 1.15}`).
+  Frames 2 and 3 are drawn ~10 % small (raw heads 141/134 vs 148–150);
+  the 1.15× patch that compensated is **reverted** (`JUMP_SCALE_UP = {}`
+  — all size patches gone, user delivers pre-sized frames).
   `JUMP := [IDLE, jump/000…004, IDLE]` — literal `idle.png` at BOTH
   ends (user rule, byte-identical by construction). Frames cropped
   union-X + own-bottom-Y: frames 2/3 bake height into the raws (feet
@@ -331,8 +332,8 @@ to idle + existing FX; enemies stay procedural).
   1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
   frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{1,2,3,4,5}.png`
   (1080², same native scale as jab → scaled with `s_idle`; the user's
-  new 5-frame set replacing the old raws; frames 2/3 painted 1.15× —
-  drawn ~10 % small).
+  new 5-frame set replacing the old raws; no scale patches — all
+  reverted 2026-12-08 in favour of the user's pre-sized frames).
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
@@ -350,9 +351,10 @@ to idle + existing FX; enemies stay procedural).
   Walk specifically scales by the **mean solid body height**
   (`solid_hs`, alpha>200, ≥6 px/row — the union bbox counts AA fringe
   + shadow sliver and made the walk read smaller than idle), times
-  `WALK_GROW = 1.027425` (+3 % height) and widened `WALK_FAT = 1.02`
-  (walk only) → walk mean body ≈ 225, canvas height auto-grows
-  (`ch = max(220, ceil(crop_h·s_walk))`, currently 230).
+  `WALK_GROW`/`WALK_FAT` (both reverted to 1.0 on 2026-12-08 — every
+  size patch removed pending the user's pre-sized frames) → walk
+  mean body ≈ 219, canvas height auto-grows (`ch = max(220,
+  ceil(crop_h·s_walk))`, currently 230).
 - **Skin-tone match** (`match_skin_frame`): walk skin read lighter
   than idle/jab (+6 green) — one gain per canvas-space frame from the
   head zone (rows 0–60), applied to skin-mask pixels ONLY (warm hue

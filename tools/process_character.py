@@ -48,8 +48,8 @@ WALK_FPS = 45.0         # playback rate (user: walk felt soft next to the
                         # snappy jab -> 30 -> 45; cycle 1.9s -> 1.27s.
                         # Travel speed never changes with this.)
 TARGET_H = 220          # on-screen height in game px (1080p)
-WALK_GROW = 1.027425    # walk height: 0.9975 x 1.03 = +3% over the -5% ship
-WALK_FAT = 1.02         # walk WIDTH only (idle/jab untouched): +2% "fatter"
+WALK_GROW = 1.0         # height patch REVERTED (user: new pre-sized frames)
+WALK_FAT = 1.0          # width patch REVERTED (same)
 IDLE_MIRROR = False     # idle art already faces RIGHT (same as the walk);
                         # setting True reverses it — user bug report #5
 BG = np.array([41, 40, 53], dtype=float)   # idle background colour
@@ -312,12 +312,13 @@ def main() -> int:
     #     1080² — the SAME native scale as jab/idle, so scale with
     #     s_idle (never scale from the union or the character inflates).
     #     Frames 2 and 3 are drawn ~10% small (raw heads 141/134 vs
-    #     148-150) → painted at 1.15x (JUMP_SCALE_UP, user spec).
+    #     148-150); the 1.15x patch that compensated is REVERTED — the
+    #     user delivers pre-sized frames for everything.
     #     No standing frame in the set — the endpoints come from idle:
     #     joe_frames wraps the set with IDLE at both ends (byte-identical
     #     by construction, user requirement). ---
     jump_dir = os.path.join(SRC, "up jump no attack")
-    JUMP_SCALE_UP = {2: 1.15, 3: 1.15}   # user: frames 2,3 +15%
+    JUMP_SCALE_UP = {}   # size patches REVERTED (user delivers pre-sized frames)
     jump_crops = []
     jump_nums = []
     jmp_union = None
