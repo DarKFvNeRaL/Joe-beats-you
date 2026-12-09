@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Process Joe's raw art into game-ready sprites.
 
-Input  (in the repo):       animations/joe/
-  - idle.png                 transparent 2D art (used as-is, mirrored to
-                             face right); legacy dark-bg shots are flood-keyed
-  - walking/0021..0077.png   transparent 1920x1080 frames — the WHOLE clip
-                             is one stride cycle (legs together → one leg
-                             leads → together → other leg leads → start)
-  (falls back to /home/user/assets-src/joe/ if the repo copy is missing)
+Input (in the repo):        animations/joe/
+  - idle.png                 transparent fallback pose
+  - walking/1..29.png        transparent 1920x1080 frames, numeric order
+  - Jab/1..4.png             transparent punch frames (directory match is
+                             case-insensitive; frame 1 == frame 4)
+  - fly kick/1..3.png        transparent airborne-kick frames
+  - up jump no attack/1..4.png
+                             transparent jump frames; runtime uses 1, 2, 4
+                             and omits source frame 3 (frame 1 == frame 4)
 
 Output (in the repo):       assets/characters/joe/
-  - idle.png                 trimmed, bg-keyed, hardened, scaled to game height
-  - walk/NNN.png             every frame of the cycle, shared box, feet-anchored
+  - idle.png, walk/NNN.png, jab/NNN.png, fly_kick/NNN.png,
+    jump/NNN.png, shadow.png (legacy idle-pose artifact) — shared canvas/anchor
   - (also regenerates) scripts/art/joe_frames.gd
 
 Design notes:
@@ -22,12 +24,11 @@ Design notes:
   * Walk frames carry soft body alpha (render noise) — harden to binary
     before downscaling or the character looks ghostly.
   * Shared bounding box + bottom-anchoring keeps feet planted (no jitter).
-  * Idle and walk are different renders at different resolutions, so each
-    source gets its OWN scale to reach TARGET_H (same on-screen height
-    in every state).
-  * Cycle = all 57 frames (0021..0077); frame 0077 ≈ 0021 (seam diff is at
-    the consecutive-frame level). A 25-frame cut only captured HALF the
-    stride — it looped the same leading leg (user bug report).
+  * The active idle pose is derived from Jab frame 1; walk has its own
+    source scale based on mean solid-body height. The other clips use the
+    matching standing-pose scale, then all are placed on one shared canvas.
+  * The current walk drop is 29 numbered frames (1..29) and is sorted
+    numerically; lexicographic order would scramble 1, 10, 11, ..., 2.
   * If new walks are uploaded, just re-run this script.
 """
 import os
@@ -44,17 +45,60 @@ if not os.path.exists(os.path.join(SRC, "idle.png")):
 OUT_ROOT = os.path.join(PROJ, "assets", "characters", "joe")
 FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
 
-WALK_FPS = 45.0         # playback rate (user: walk felt soft next to the
-                        # snappy jab -> 30 -> 45; cycle 1.9s -> 1.27s.
-                        # Travel speed never changes with this.)
+WALK_FPS = 32.4         # additional 10% slower than the previous 36.0 fps
+JAB_LOWER_BODY_LOCK_RATIO = 0.465  # pin legs to the guard pose from the belt down
 TARGET_H = 220          # on-screen height in game px (1080p)
-WALK_GROW = 1.0         # height patch REVERTED (user: new pre-sized frames)
-WALK_FAT = 1.0          # width patch REVERTED (same)
-IDLE_MIRROR = False     # idle art already faces RIGHT (same as the walk);
-                        # setting True reverses it — user bug report #5
-BG = np.array([41, 40, 53], dtype=float)   # idle background colour
+WALK_GROW = 1.0         # all size patches reverted; source art is pre-sized
+WALK_FAT = 1.0
+IDLE_MIRROR = False     # Joe's art faces RIGHT; flip_h handles left-facing
+BG = np.array([41, 40, 53], dtype=float)   # legacy idle background colour
 BG_DIST = 15.0          # |px - bg| below this seeds the background flood
 HOLE_FILL = 400         # enclosed transparent islands smaller than this -> opaque
+
+
+def _frame_sort_key(path: str):
+    """Sort numbered frames numerically (1, 2, ... 10), then other files."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    return (0, int(stem)) if stem.isdigit() else (1, stem.casefold())
+
+
+def _png_frames(directory: str) -> list[str]:
+    if not directory or not os.path.isdir(directory):
+        return []
+    paths = [os.path.join(directory, name) for name in os.listdir(directory)
+             if name.lower().endswith(".png")]
+    return sorted(paths, key=_frame_sort_key)
+
+
+def _find_named_dir(parent: str, name: str) -> str | None:
+    """Find an animation directory case-insensitively for Windows/Linux parity."""
+    if not os.path.isdir(parent):
+        return None
+    wanted = name.casefold()
+    for entry in os.scandir(parent):
+        if entry.is_dir() and entry.name.casefold() == wanted:
+            return entry.path
+    return None
+
+
+def _prepare_output_dir(directory: str, frame_count: int) -> None:
+    """Create the clip folder and prune obsolete frames/sidecars only.
+
+    Godot's .import sidecars carry the mipmap setting that prevents shimmer.
+    Keep sidecars for frame paths that still exist; remove them only when a
+    clip shrinks and its stale PNG is removed.
+    """
+    os.makedirs(directory, exist_ok=True)
+    expected = {f"{index:03d}.png" for index in range(frame_count)}
+    for name in os.listdir(directory):
+        if name.lower().endswith(".png"):
+            keep = name in expected
+        elif name.lower().endswith(".png.import"):
+            keep = name[:-len(".import")] in expected
+        else:
+            continue
+        if not keep:
+            os.remove(os.path.join(directory, name))
 
 
 def _border_labels(labels: np.ndarray) -> np.ndarray:
@@ -140,12 +184,13 @@ def content_bbox(im: Image.Image, alpha_min: int = 40, min_count: int = 4):
     return int(xs[0]), int(ys[0]), int(xs[-1]) + 1, int(ys[-1]) + 1
 
 
-# Idle is a single tall illustration (1087x1447) crushed ~7.4:1 to the
-# 195px game height, while walk/jab only crush ~4.3:1 — its thin lines
-# fall below pixel size in the BOX average. Pre-sharpen it harder at
-# full resolution (larger radius because the source is larger) so the
-# output edge energy matches walk/jab (~18k lapvar).
-IDLE_SHARPEN_PCT = 220.0
+# Original pre-downscale unsharp amounts were 140% for normal clips and
+# 220% for the tall raw-idle fallback. Current output keeps 24% of those
+# amounts (another 20% below the prior 30% setting; 76% less than original).
+# Keep unsharp before BOX downscaling; post-downscale sharpening creates halos.
+SHARPEN_STRENGTH_FACTOR = 0.24
+ANIMATION_SHARPEN_PCT = 140.0 * SHARPEN_STRENGTH_FACTOR
+IDLE_SHARPEN_PCT = 220.0 * SHARPEN_STRENGTH_FACTOR
 IDLE_SHARPEN_RADIUS = 3.5
 
 
@@ -207,15 +252,11 @@ def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
           sharpen_pct: float = 0.0, sharpen_radius: float = 2.0,
           x_mult: float = 1.0) -> None:
     # BOX (area average) for the big minification: LANCZOS rings on the
-    # art's bold outlines and bakes visible ghost halos into the texture.
-    # A POST-downscale unsharp also reintroduces halos ("ghosting").
-    # But the uploaded walk frames are inherently softer art than the idle
-    # illustration ("character blurs when I start walking") — for those,
-    # sharpen at FULL resolution first: the BOX downscale then averages
-    # the overshoot into edge contrast instead of visible halo lines.
-    # The idle illustration is crushed ~7.4:1 (walk/jab ~4.3:1), so its
-    # thin lines die in the BOX average unless pre-sharpened HARDER and
-    # with a proportionally larger radius at full resolution.
+    # art's bold outlines and a POST-downscale unsharp both bake visible
+    # ghost halos into the texture. Keep any unsharp before the BOX resize;
+    # its amount is now 76% below the original across all runtime clips. The
+    # tall raw-idle fallback uses a larger source-space radius/amount because
+    # it is crushed ~7.4:1 (walk/jab are ~4.3:1).
     src = crop
     if sharpen_pct > 0.0:
         src = crop.filter(ImageFilter.UnsharpMask(
@@ -239,13 +280,12 @@ def main() -> int:
         return 1
 
     walk_dir = os.path.join(SRC, "walking")
-    walk_src = [os.path.join(walk_dir, f) for f in sorted(os.listdir(walk_dir))
-                if f.lower().endswith(".png")]
+    walk_src = _png_frames(walk_dir)
     if not walk_src:
         print("no walk frames in", walk_dir)
         return 1
-    print(f"cycle: {len(walk_src)} frames ({os.path.basename(walk_src[0])}.."
-          f"{os.path.basename(walk_src[-1])})")
+    print(f"walk cycle: {len(walk_src)} numerically sorted frames "
+          f"({os.path.basename(walk_src[0])}..{os.path.basename(walk_src[-1])})")
 
     # --- idle: native-alpha art passes through; dark-bg shots get keyed ---
     idle_src = Image.open(idle_path).convert("RGBA")
@@ -284,69 +324,76 @@ def main() -> int:
           f"mean={sum(solid_hs) / len(solid_hs):.1f}")
     walk_crops = [w.crop(union) for w in walks]
 
-    # --- jab: clean transparent frames from animations/joe/jab/ (numeric
-    #     order; frames may repeat — an out-and-back punch cycle). Shared
-    #     union box + bottom anchoring, same rules as the walk. ---
-    jab_dir = os.path.join(SRC, "jab")
+    # --- jab: clean transparent frames from Jab/ or jab/ (directory name
+    #     matched case-insensitively; frames are numbered). Shared union box
+    #     + bottom anchoring keeps the pose stable. ---
+    jab_dir = _find_named_dir(SRC, "jab")
+    jab_src = _png_frames(jab_dir)
     jab_crops = []
     junion = None
-    if os.path.isdir(jab_dir):
-        jab_src = sorted(
-            (os.path.join(jab_dir, f) for f in os.listdir(jab_dir)
-             if f.lower().endswith(".png")),
-            key=lambda p: int(os.path.splitext(os.path.basename(p))[0]))
-        if jab_src:
-            jabs = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
-                    for p in jab_src]
-            for j in jabs:
-                b = content_bbox(j, alpha_min=64, min_count=6)
-                junion = b if junion is None else (
-                    min(junion[0], b[0]), min(junion[1], b[1]),
-                    max(junion[2], b[2]), max(junion[3], b[3]))
-            jab_crops = [j.crop(junion) for j in jabs]
-            print(f"jab: {len(jab_crops)} frames union bbox={junion}")
+    if jab_src:
+        jabs = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
+                for p in jab_src]
+        for j in jabs:
+            b = content_bbox(j, alpha_min=64, min_count=6)
+            junion = b if junion is None else (
+                min(junion[0], b[0]), min(junion[1], b[1]),
+                max(junion[2], b[2]), max(junion[3], b[3]))
+        jab_crops = [j.crop(junion) for j in jabs]
+        print(f"jab: {len(jab_crops)} frames union bbox={junion}")
 
-    # --- jump ("up jump no attack"): user's NEW 5-frame set (delivered
-    #     2026-12-08, replaces the old raws) — a renumbered subset of
-    #     the same art: 1≡5 (extend), 2 (apex), 3 (tuck), 4 (crouch).
-    #     1080² — the SAME native scale as jab/idle, so scale with
-    #     s_idle (never scale from the union or the character inflates).
-    #     Frames 2 and 3 are drawn ~10% small (raw heads 141/134 vs
-    #     148-150); the 1.15x patch that compensated is REVERTED — the
-    #     user delivers pre-sized frames for everything.
-    #     No standing frame in the set — the endpoints come from idle:
-    #     joe_frames wraps the set with IDLE at both ends (byte-identical
-    #     by construction, user requirement). ---
-    jump_dir = os.path.join(SRC, "up jump no attack")
-    JUMP_SCALE_UP = {}   # size patches REVERTED (user delivers pre-sized frames)
+    # --- fly kick: same source scale as the jab, but use a shared X crop
+    #     and each frame's own bottom edge. This strips any baked-in lift so
+    #     the fighter's jump physics remains the single source of height. ---
+    fly_kick_dir = _find_named_dir(SRC, "fly kick")
+    fly_kick_src = _png_frames(fly_kick_dir)
+    fly_kick_crops = []
+    fly_union = None
+    fly_boxes = []
+    if fly_kick_src:
+        fly_frames = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
+                      for p in fly_kick_src]
+        for frame in fly_frames:
+            b = content_bbox(frame, alpha_min=64, min_count=6)
+            fly_boxes.append(b)
+            fly_union = b if fly_union is None else (
+                min(fly_union[0], b[0]), min(fly_union[1], b[1]),
+                max(fly_union[2], b[2]), max(fly_union[3], b[3]))
+        fly_kick_crops = [
+            frame.crop((fly_union[0], box[1], fly_union[2], box[3]))
+            for frame, box in zip(fly_frames, fly_boxes)
+        ]
+        print(f"fly kick: {len(fly_kick_crops)} frames union bbox={fly_union}")
+
+    # --- jump ("up jump no attack"): runtime uses source 1 for takeoff,
+    #     source 2 for the held airborne pose, and source 4 for landing.
+    #     Source frame 3 is intentionally omitted from the generated clip
+    #     (the raw file stays untouched). Frame 1 == frame 4 in this drop.
+    #     Each selected pose keeps its own bottom edge so physics supplies
+    #     all vertical lift. ---
+    jump_dir = _find_named_dir(SRC, "up jump no attack")
+    jump_src = [
+        path for path in _png_frames(jump_dir)
+        if os.path.splitext(os.path.basename(path))[0] != "3"
+    ]
     jump_crops = []
-    jump_nums = []
     jmp_union = None
-    if os.path.isdir(jump_dir):
-        jump_src = sorted(
-            (os.path.join(jump_dir, f) for f in os.listdir(jump_dir)
-             if f.lower().endswith(".png")),
-            key=lambda p: int(os.path.splitext(os.path.basename(p))[0]))
-        if jump_src:
-            jump_nums = [int(os.path.splitext(os.path.basename(p))[0])
-                         for p in jump_src]
-            jumps = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
-                     for p in jump_src]
-            jboxes = []
-            for j in jumps:
-                b = content_bbox(j, alpha_min=64, min_count=6)
-                jboxes.append(b)
-                jmp_union = b if jmp_union is None else (
-                    min(jmp_union[0], b[0]), min(jmp_union[1], b[1]),
-                    max(jmp_union[2], b[2]), max(jmp_union[3], b[3]))
-            # Union X (shared horizontal pose alignment) + OWN-bottom Y:
-            # the source bakes height INTO the airborne frames (feet
-            # 217/243 raw px above the ground line) — bottom-anchoring
-            # each frame's own bbox strips that, so the physics node
-            # provides ALL the lift (no double-counted jump height).
-            jump_crops = [j.crop((jmp_union[0], b[1], jmp_union[2], b[3]))
-                          for j, b in zip(jumps, jboxes)]
-            print(f"jump: {len(jump_crops)} frames union bbox={jmp_union}")
+    if jump_src:
+        jumps = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
+                 for p in jump_src]
+        jboxes = []
+        for j in jumps:
+            b = content_bbox(j, alpha_min=64, min_count=6)
+            jboxes.append(b)
+            jmp_union = b if jmp_union is None else (
+                min(jmp_union[0], b[0]), min(jmp_union[1], b[1]),
+                max(jmp_union[2], b[2]), max(jmp_union[3], b[3]))
+        jump_crops = [j.crop((jmp_union[0], b[1], jmp_union[2], b[3]))
+                      for j, b in zip(jumps, jboxes)]
+        selected = ",".join(os.path.splitext(os.path.basename(p))[0]
+                            for p in jump_src)
+        print(f"jump: {len(jump_crops)} runtime poses (source {selected}; "
+              f"source 3 omitted) union bbox={jmp_union}")
 
     # --- NEW idle pose = jab frame 1, run through the exact same
     #     crop/scale/sharpen path as the jab set: identical palette,
@@ -359,12 +406,9 @@ def main() -> int:
         idle_crop = jab_crops[0]
         print("idle: NEW pose = jab frame 1 (same crop/scale/palette/shadow)")
 
-    # --- per-source scale: each render maps its own union box to
-    #     TARGET_H, then EVERY set shares ONE canvas width so the
-    #     sprite anchor and on-screen size are identical across
-    #     idle/walk/jab (the 2.5D depth scale then applies on top of a
-    #     single consistent base — no size pop when the animation
-    #     changes). ---
+    # --- per-source scale: each render maps its own reference pose to
+    #     TARGET_H, then EVERY set shares ONE canvas so anchors stay fixed
+    #     across idle/walk/jab/jump/fly-kick (no size pop at state changes). ---
     s_idle = TARGET_H / idle_crop.height
     # Walk maps its MEAN solid body height to TARGET_H (stride bob
     # averages out). The old union->TARGET_H mapping counted the AA
@@ -377,26 +421,33 @@ def main() -> int:
     cw = max(round(idle_crop.width * s_idle),
              round((union[2] - union[0]) * s_walk * WALK_FAT),
              round((junion[2] - junion[0]) * s_jab) if junion else 0,
+             round((fly_union[2] - fly_union[0]) * s_jab) if fly_union else 0,
              round((jmp_union[2] - jmp_union[0]) * s_idle) if jmp_union else 0)
-    # Canvas must fit the tallest stride frame once the mean is
-    # matched (gait peak exceeds TARGET_H). Idle/jab bodies stay
-    # exactly TARGET_H — feet anchor at the canvas bottom, so their
-    # on-screen position is unchanged; they just gain empty headroom.
-    ch = max(TARGET_H, int(np.ceil((union[3] - union[1]) * s_walk)))
+    # The shared canvas must fit the walk stride and the widest/highest
+    # action pose. Every clip is bottom-anchored to this same box so the
+    # fighter origin, depth scale and planted shadow remain consistent.
+    walk_canvas_h = int(np.ceil((union[3] - union[1]) * s_walk))
+    jump_canvas_h = max(
+        (int(np.ceil(crop.height * s_idle)) for crop in jump_crops), default=0)
+    fly_canvas_h = max(
+        (int(np.ceil(crop.height * s_jab)) for crop in fly_kick_crops), default=0)
+    ch = max(TARGET_H, walk_canvas_h, jump_canvas_h, fly_canvas_h)
     print(f"s_idle={s_idle:.3f} s_walk={s_walk:.3f} s_jab={s_jab:.3f} "
           f"canvas={cw}x{ch}")
 
-    os.makedirs(os.path.join(OUT_ROOT, "walk"), exist_ok=True)
-
-    # clear stale walk frames from previous cycle lengths
-    for f in os.listdir(os.path.join(OUT_ROOT, "walk")):
-        if f.endswith(".png"):
-            os.remove(os.path.join(OUT_ROOT, "walk", f))
+    walk_out = os.path.join(OUT_ROOT, "walk")
+    jab_out = os.path.join(OUT_ROOT, "jab")
+    fly_kick_out = os.path.join(OUT_ROOT, "fly_kick")
+    jump_out = os.path.join(OUT_ROOT, "jump")
+    _prepare_output_dir(walk_out, len(walk_crops))
+    _prepare_output_dir(jab_out, len(jab_crops))
+    _prepare_output_dir(fly_kick_out, len(fly_kick_crops))
+    _prepare_output_dir(jump_out, len(jump_crops))
 
     idle_canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     if idle_from_jab:
         # Same params as the jab pass -> byte-identical to jab/000.png.
-        paste(idle_canvas, idle_crop, s_idle, cw // 2, sharpen_pct=140.0)
+        paste(idle_canvas, idle_crop, s_idle, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
     else:
         paste(idle_canvas, idle_crop, s_idle, cw // 2,
               sharpen_pct=IDLE_SHARPEN_PCT, sharpen_radius=IDLE_SHARPEN_RADIUS)
@@ -406,11 +457,9 @@ def main() -> int:
     # in this exact coordinate space, skin pixels only.
     skin_target = _head_skin_mean(np.array(idle_canvas).astype(float))
 
-    # Character-shaped idle contact shadow (user: "don't make it so
-    # basic — give it some shape according to the character"): the idle
-    # silhouette, pure black, Gaussian-softened. fighter_art squashes
-    # it flat onto the ground under the stance (SHADOW_SQUASH) and
-    # applies SHADOW_ALPHA (0.38 x 1.3 = 0.494).
+    # Legacy static idle-pose shadow artifact, retained for older tools.
+    # Runtime shadows now project the active pose from fighter_art.gd; this
+    # generated file is no longer read by the game.
     sil = np.array(idle_canvas).copy()
     sil[..., 0:3] = 0
     Image.fromarray(sil, "RGBA").filter(
@@ -419,34 +468,35 @@ def main() -> int:
 
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        paste(c, crop, s_walk, cw // 2, sharpen_pct=140.0, x_mult=WALK_FAT)
+        paste(c, crop, s_walk, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT, x_mult=WALK_FAT)
         c = match_skin_frame(c, skin_target)
-        c.save(os.path.join(OUT_ROOT, "walk", f"{i:03d}.png"), optimize=True)
+        c.save(os.path.join(walk_out, f"{i:03d}.png"), optimize=True)
 
-    # --- jab output: SAME canvas as idle/walk (exact same size + anchor) ---
-    if jab_crops:
-        jab_out = os.path.join(OUT_ROOT, "jab")
-        os.makedirs(jab_out, exist_ok=True)
-        for f in os.listdir(jab_out):
-            if f.endswith(".png"):
-                os.remove(os.path.join(jab_out, f))
-        for i, crop in enumerate(jab_crops):
-            c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-            paste(c, crop, s_jab, cw // 2, sharpen_pct=140.0)
-            c.save(os.path.join(jab_out, f"{i:03d}.png"), optimize=True)
+    # --- jab output: same canvas and stance scale as idle/walk ---
+    # The source PNGs shift Joe's legs between punch poses. Keep the jab
+    # pose in the upper body, but pin everything below the belt line to the
+    # guard/idle frame so the feet and legs stay planted through the jab.
+    jab_lock_y = int(round(ch * JAB_LOWER_BODY_LOCK_RATIO))
+    for i, crop in enumerate(jab_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_jab, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        if idle_from_jab and i > 0:
+            lower_body = idle_canvas.crop((0, jab_lock_y, cw, ch))
+            c.paste(lower_body, (0, jab_lock_y))
+        c.save(os.path.join(jab_out, f"{i:03d}.png"), optimize=True)
+
+    # --- fly-kick output: use the jab scale so the airborne art doesn't
+    #     grow/shrink as Joe transitions between ground and air attacks. ---
+    for i, crop in enumerate(fly_kick_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_jab, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        c.save(os.path.join(fly_kick_out, f"{i:03d}.png"), optimize=True)
 
     # --- jump output: same canvas/anchor, s_idle (standing scale) ---
-    if jump_crops:
-        jump_out = os.path.join(OUT_ROOT, "jump")
-        os.makedirs(jump_out, exist_ok=True)
-        for f in os.listdir(jump_out):
-            if f.endswith(".png"):
-                os.remove(os.path.join(jump_out, f))
-        for i, crop in enumerate(jump_crops):
-            c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-            scale = s_idle * JUMP_SCALE_UP.get(jump_nums[i], 1.0)
-            paste(c, crop, scale, cw // 2, sharpen_pct=140.0)
-            c.save(os.path.join(jump_out, f"{i:03d}.png"), optimize=True)
+    for i, crop in enumerate(jump_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_idle, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        c.save(os.path.join(jump_out, f"{i:03d}.png"), optimize=True)
 
     # --- generate the frame-path holder script ---
     lines = [
@@ -462,8 +512,13 @@ def main() -> int:
     for i in range(len(jab_crops)):
         lines.append(f'\t"res://assets/characters/joe/jab/{i:03d}.png",')
     lines.append("]")
-    # JUMP wraps the source frames with IDLE at BOTH ends so takeoff
-    # and touchdown are byte-identical to the idle pose (user rule).
+    lines.append("const FLY_KICK := [")
+    for i in range(len(fly_kick_crops)):
+        lines.append(f'\t"res://assets/characters/joe/fly_kick/{i:03d}.png",')
+    lines.append("]")
+    # JUMP wraps the selected source 1/2/4 poses with IDLE at BOTH ends;
+    # source frame 3 is intentionally absent from the runtime animation.
+    lines.append('## JUMP poses: takeoff source 1, held-air source 2, landing source 4.')
     lines.append("const JUMP := [")
     lines.append('\t"res://assets/characters/joe/idle.png",')
     for i in range(len(jump_crops)):
@@ -474,9 +529,15 @@ def main() -> int:
     with open(FRAMES_GD, "w") as f:
         f.write("\n".join(lines) + "\n")
 
-    total = sum(os.path.getsize(os.path.join(OUT_ROOT, "walk", f))
-                for f in os.listdir(os.path.join(OUT_ROOT, "walk")))
-    print(f"wrote {len(walk_crops)} walk frames + {len(jab_crops)} jab frames + idle ({total // 1024} KB) + joe_frames.gd")
+    output_dirs = (walk_out, jab_out, fly_kick_out, jump_out)
+    total = sum(os.path.getsize(os.path.join(directory, name))
+                for directory in output_dirs for name in os.listdir(directory)
+                if name.lower().endswith(".png"))
+    total += os.path.getsize(os.path.join(OUT_ROOT, "idle.png"))
+    total += os.path.getsize(os.path.join(OUT_ROOT, "shadow.png"))
+    print(f"wrote {len(walk_crops)} walk + {len(jab_crops)} jab + "
+          f"{len(fly_kick_crops)} fly-kick + {len(jump_crops)} jump frames "
+          f"plus idle/shadow; total={total // 1024} KB and joe_frames.gd")
     return 0
 
 

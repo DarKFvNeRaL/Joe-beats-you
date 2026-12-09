@@ -31,51 +31,24 @@ const WALK := [
 	"res://assets/characters/joe/walk/026.png",
 	"res://assets/characters/joe/walk/027.png",
 	"res://assets/characters/joe/walk/028.png",
-	"res://assets/characters/joe/walk/029.png",
-	"res://assets/characters/joe/walk/030.png",
-	"res://assets/characters/joe/walk/031.png",
-	"res://assets/characters/joe/walk/032.png",
-	"res://assets/characters/joe/walk/033.png",
-	"res://assets/characters/joe/walk/034.png",
-	"res://assets/characters/joe/walk/035.png",
-	"res://assets/characters/joe/walk/036.png",
-	"res://assets/characters/joe/walk/037.png",
-	"res://assets/characters/joe/walk/038.png",
-	"res://assets/characters/joe/walk/039.png",
-	"res://assets/characters/joe/walk/040.png",
-	"res://assets/characters/joe/walk/041.png",
-	"res://assets/characters/joe/walk/042.png",
-	"res://assets/characters/joe/walk/043.png",
-	"res://assets/characters/joe/walk/044.png",
-	"res://assets/characters/joe/walk/045.png",
-	"res://assets/characters/joe/walk/046.png",
-	"res://assets/characters/joe/walk/047.png",
-	"res://assets/characters/joe/walk/048.png",
-	"res://assets/characters/joe/walk/049.png",
-	"res://assets/characters/joe/walk/050.png",
-	"res://assets/characters/joe/walk/051.png",
-	"res://assets/characters/joe/walk/052.png",
-	"res://assets/characters/joe/walk/053.png",
-	"res://assets/characters/joe/walk/054.png",
-	"res://assets/characters/joe/walk/055.png",
-	"res://assets/characters/joe/walk/056.png",
 ]
 const JAB := [
 	"res://assets/characters/joe/jab/000.png",
 	"res://assets/characters/joe/jab/001.png",
 	"res://assets/characters/joe/jab/002.png",
 	"res://assets/characters/joe/jab/003.png",
-	"res://assets/characters/joe/jab/004.png",
-	"res://assets/characters/joe/jab/005.png",
-	"res://assets/characters/joe/jab/006.png",
 ]
+const FLY_KICK := [
+	"res://assets/characters/joe/fly_kick/000.png",
+	"res://assets/characters/joe/fly_kick/001.png",
+	"res://assets/characters/joe/fly_kick/002.png",
+]
+## JUMP poses: takeoff source 1, held-air source 2, landing source 4.
 const JUMP := [
 	"res://assets/characters/joe/idle.png",
 	"res://assets/characters/joe/jump/000.png",
 	"res://assets/characters/joe/jump/001.png",
 	"res://assets/characters/joe/jump/002.png",
-	"res://assets/characters/joe/jump/003.png",
-	"res://assets/characters/joe/jump/004.png",
 	"res://assets/characters/joe/idle.png",
 ]
-const WALK_FPS := 45.0
+const WALK_FPS := 32.4

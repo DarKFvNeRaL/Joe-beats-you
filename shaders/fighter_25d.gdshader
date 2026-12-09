@@ -16,13 +16,13 @@ shader_type canvas_item;
 // All amounts are uniforms — tune the look without touching code.
 
 uniform vec2 light_dir = vec2(-0.5, -0.85);      // screen space, y+
-uniform float diffuse_amt : hint_range(0.0, 1.0) = 0.50;
-uniform float specular_amt : hint_range(0.0, 1.0) = 0.40;
-uniform float shininess : hint_range(4.0, 128.0) = 24.0;
-uniform float rim_amt : hint_range(0.0, 1.0) = 0.30;
-uniform float normal_strength : hint_range(0.0, 4.0) = 1.9;
-uniform float sky_tint : hint_range(0.0, 1.0) = 0.30;
-uniform float contrast : hint_range(0.8, 1.4) = 1.07;
+uniform float diffuse_amt : hint_range(0.0, 1.0) = 0.28;
+uniform float specular_amt : hint_range(0.0, 1.0) = 0.032;
+uniform float shininess : hint_range(4.0, 128.0) = 12.0;
+uniform float rim_amt : hint_range(0.0, 1.0) = 0.04;
+uniform float normal_strength : hint_range(0.0, 4.0) = 0.92;
+uniform float sky_tint : hint_range(0.0, 1.0) = 0.144;
+uniform float contrast : hint_range(0.8, 1.4) = 1.012;
 uniform float facing = 1.0;
 
 // Sprite stacking: darkened copies of the sprite offset toward its

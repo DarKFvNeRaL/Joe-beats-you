@@ -1,5 +1,5 @@
 extends Fighter
-## The player: 3-hit punch combo, air kick, and a health-costing special.
+## The player: uninterruptible armored jab, air kick, and a health-costing special.
 ## Distances/knockback are in 1080p units; timings and damage unchanged.
 
 const COMBO: Dictionary = {
@@ -7,6 +7,7 @@ const COMBO: Dictionary = {
 		"duration": 0.3467, "active_start": 0.08, "active_end": 0.20,
 		"damage": 5, "knockback": 210.0, "reach": 102.0, "lane_range": 60.0,
 		"lunge": 0.0, "combo_next": "hook", "armor": true,
+		"whiff_duration": 0.15,
 	},
 	"hook": {
 		"duration": 0.28, "active_start": 0.07, "active_end": 0.17,
@@ -21,7 +22,7 @@ const COMBO: Dictionary = {
 	"kick": {
 		"duration": 0.34, "active_start": 0.07, "active_end": 0.18,
 		"damage": 8, "knockback": 360.0, "reach": 120.0, "lane_range": 66.0,
-		"lunge": 90.0, "combo_next": "",
+		"lunge": 0.0, "air_control": true, "combo_next": "",
 	},
 	"special": {
 		"duration": 0.55, "active_start": 0.12, "active_end": 0.44,
@@ -37,8 +38,8 @@ var land_lock := 0.0   # 0.15s movement freeze after touchdown (user spec)
 func _ready() -> void:
 	team = Team.PLAYER
 	max_health = 46
-	move_speed = 444.0
-	depth_speed = 336.0
+	move_speed = 319.68  # 28% below the original 444.0
+	depth_speed = 241.92  # 28% below the original 336.0
 	super._ready()
 	add_to_group("player")
 	if art != null:
@@ -56,24 +57,18 @@ func _update_control(delta: float) -> void:
 	if land_lock > 0.0:
 		land_lock = maxf(land_lock - delta, 0.0)
 
-	# Uninterruptible jab + full freeze (user): while attacking, every
-	# input is ignored — no mash-restart (the 0.3467s animation always
-	# plays out frame 0 to end), no walk/jump/special (the fighter only
-	# runs _tick_attack during State.ATTACK, so position and lane are
-	# frozen), and the jab carries armor so incoming hits can't break it
-	# either (take_hit returns early on armored attacks).
+	# The grounded jab and special remain rooted/locked. During an airborne
+	# kick only, keep reading directional input so x and lane movement remain
+	# responsive throughout the attack; do not allow another attack to start.
 	if state == State.ATTACK:
+		if attack_name == "kick" and jump_height > 0.0:
+			move_dir = _read_move_input()
 		return
 
 	if state != State.IDLE and state != State.WALK:
 		return
 
-	move_dir = Vector2(
-		Input.get_axis("move_left", "move_right"),
-		Input.get_axis("move_up", "move_down")
-	)
-	if move_dir.length_squared() > 1.0:
-		move_dir = move_dir.normalized()
+	move_dir = _read_move_input()
 	if land_lock > 0.0:
 		move_dir = Vector2.ZERO   # frozen: no walk/lane movement
 
@@ -81,7 +76,7 @@ func _update_control(delta: float) -> void:
 	# still allowed (it cancels the landing absorb cleanly).
 	if Input.is_action_just_pressed("jump") and land_lock <= 0.0 \
 			and jump_height <= 0.0 and jump_velocity <= 0.0:
-		jump_velocity = 990.0
+		jump_velocity = 999.97  # +10% apex: ~172 -> ~189 px
 	elif Input.is_action_just_pressed("attack"):
 		if jump_height > 0.0:
 			start_attack("kick", COMBO["kick"])
@@ -91,6 +86,16 @@ func _update_control(delta: float) -> void:
 		health = maxi(health - 5, 1)
 		health_changed.emit(health, max_health)
 		start_attack("special", COMBO["special"])
+
+
+func _read_move_input() -> Vector2:
+	var direction := Vector2(
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_up", "move_down")
+	)
+	if direction.length_squared() > 1.0:
+		direction = direction.normalized()
+	return direction
 
 
 func _lookup_attack(atk_name: String) -> Dictionary:

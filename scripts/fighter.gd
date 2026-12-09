@@ -18,7 +18,7 @@ enum State { IDLE, WALK, ATTACK, HURT, DEAD }
 
 ## Character art is drawn in 640×360 design units and scaled up by this.
 const DESIGN_SCALE := 3.0
-const JUMP_GRAVITY := 2940.0
+const JUMP_GRAVITY := 2646.0  # 10% lower; jump apex is preserved via launch speed
 const ART_SCRIPT := preload("res://scripts/art/fighter_art.gd")
 
 @export var team: Team = Team.ENEMY
@@ -146,6 +146,19 @@ func _move_free(delta: float) -> void:
 		state = State.IDLE
 
 
+func _move_air_control(delta: float) -> void:
+	# Move with currently held controls without changing State.ATTACK or its
+	# hit timing. With no input, the kick adds no automatic forward drift.
+	if absf(move_dir.x) > 0.01:
+		facing = 1 if move_dir.x > 0.0 else -1
+	if absf(move_dir.y) > 0.01:
+		lane_y = clampf(lane_y + move_dir.y * depth_speed * delta,
+				lane_top, lane_bottom)
+	position.x = clampf(position.x + move_dir.x * move_speed * delta,
+				bounds_x.x, bounds_x.y)
+	position.y = lane_y
+
+
 func _move_knockback(delta: float) -> void:
 	position.x = clampf(position.x + knockback.x * delta, bounds_x.x, bounds_x.y)
 	position.y = lane_y
@@ -168,7 +181,9 @@ func start_attack(atk_name: String, atk: Dictionary, step: int = 0) -> void:
 func _tick_attack(delta: float) -> void:
 	attack_time += delta
 
-	if absf(lunge_velocity) > 3.0:
+	if bool(attack.get("air_control", false)) and jump_height > 0.0:
+		_move_air_control(delta)
+	elif absf(lunge_velocity) > 3.0:
 		position.x = clampf(position.x + lunge_velocity * delta, bounds_x.x, bounds_x.y)
 		lunge_velocity = move_toward(lunge_velocity, 0.0, 2100.0 * delta)
 	position.y = lane_y
@@ -178,7 +193,11 @@ func _tick_attack(delta: float) -> void:
 	if attack_time >= active_start and attack_time <= active_end:
 		_collect_hits()
 
-	if attack_time >= float(attack.get("duration", 0.3)):
+	var duration := float(attack.get("duration", 0.3))
+	var whiff_duration := float(attack.get("whiff_duration", -1.0))
+	if whiff_duration >= 0.0 and attack_hit_ids.is_empty():
+		duration = minf(duration, whiff_duration)
+	if attack_time >= duration:
 		_finish_attack()
 
 
@@ -319,6 +338,7 @@ func _update_visual() -> void:
 		and attack_time >= float(attack.get("active_start", -1.0))
 		and attack_time <= float(attack.get("active_end", -2.0))
 	)
+	art.attack_hit = not attack_hit_ids.is_empty()
 	art.attack_progress = attack_time / maxf(float(attack.get("duration", 0.3)), 0.01)
 	art.attack_name = attack_name
 	art.anim_time = anim_time
@@ -327,7 +347,7 @@ func _update_visual() -> void:
 	art.jump_h = jump_height
 	art.jump_v = jump_velocity
 	# Physics-synced landing clock for the art's landing absorb
-	# (render-side timers lagged a frame and could skip source 5).
+	# (render-side timers lagged a frame and could skip the landing pose).
 	if art.airborne:
 		_was_air = true
 		art.land_t = -1.0

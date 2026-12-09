@@ -6,4 +6,7 @@
 [node name="Main" type="Node2D"]
 script = ExtResource("1_m")
 
+[node name="PixelArtColorLock" type="CanvasModulate" parent="."]
+color = Color(1, 1, 1, 1)
+
 [node name="HUD" parent="." instance=ExtResource("2_h")]

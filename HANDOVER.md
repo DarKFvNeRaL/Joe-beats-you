@@ -1,7 +1,12 @@
 # HANDOVER — Joe Beats You
 
 > **For the next builder/agent:** everything you need to continue this project is in
-> this file. Read it before touching the code. Last updated: 2026-12-05.
+> this file. Read it before touching the code. Last updated: 2026-12-08.
+>
+> **Standing user instruction:** Before every change to code, art, configuration,
+> exports or Git, read this handover and its relevant bug/decision notes first
+> to avoid repeating mistakes, bugs and errors. After the work, update this file
+> with the change and validation results before committing or pushing.
 
 ---
 
@@ -11,16 +16,19 @@ A **2.5D side-scrolling beat 'em up** ("Joe Beats You") built from scratch with
 **Godot 4.3 / GDScript**, in the style of *Streets of Rage* / *Final Fight*:
 
 - Depth-lane movement (up/down = depth, y-sorted, depth-scaled sprites)
-- **Uninterruptible armored jab** (0.3467 s, body frozen — no mash-
-  restart, no walk/jump/special, incoming hits deal 0 —2026-12-07),
+- **Uninterruptible armored jab** (0.3467 s on hit; a whiff ends at 0.15 s if
+  no enemy is hit by then; body frozen — no mash-restart, no walk/jump/special,
+  incoming hits deal 0 —2026-12-07),
   air kick, HP-cost special with super armor (the old 3-hit chain was
   removed on request and must not be restored without asking)
 - Enemy AI (thug / bruiser) with approach / spacing / cooldown behaviour
 - One continuous **21600 px** stage: 9 invisible enemy groups stream in
   from the right (no camera locks, no wave banners); HUD, title / pause /
   game-over / win flow
-- Hybrid art: user sprite art (idle + 57-frame walk + 7 jab frames) + user parallax-1,
-  -2 and -3 panoramas; enemies, stage street and FX still procedural
+- Hybrid art: Joe sprite art (idle + 29-frame walk + 4-frame jab + three-pose
+  jump using raw frames 1, 2, and 4 + one held fly-kick pose) + user parallax/road
+  art; enemies and combat FX
+  remain procedural
 - **Native 1920×1080** rendering
 - **Web (HTML5) export** for browser preview
 
@@ -39,14 +47,16 @@ godot --path .        # then F5, or open project.godot in the Godot 4.3+ editor
 ### Headless validation (what CI/agents should run)
 ```bash
 godot --headless --path . --import          # must print no SCRIPT ERROR
+godot --headless --path . --script res://tools/verify_joe_spriteframes.gd
 godot --headless --path . --quit-after 120  # boots main scene 120 frames
 ```
 
 ### Web export
-Templates are installed at:
-`~/.local/share/godot/export_templates/4.3.stable/`
-(needs at minimum `version.txt`, `web_nothreads_release.zip`, `web_nothreads_debug.zip`
-— extracted from `Godot_v4.3-stable_export_templates.tpz`)
+The export preset file is ignored by `.gitignore` and is **not present in a fresh clone**;
+create/configure the local `export_presets.cfg` before exporting. The previous workspace
+had templates at `~/.local/share/godot/export_templates/4.3.stable/`
+(needs `version.txt`, `web_nothreads_release.zip`, and `web_nothreads_debug.zip`
+from `Godot_v4.3-stable_export_templates.tpz`).
 
 ```bash
 mkdir -p dist
@@ -57,29 +67,42 @@ Serve `dist/` from a static server **with `application/wasm` MIME** for `.wasm`
 and `Cache-Control: no-store` (example used: a ~20-line Python
 `http.server` on `0.0.0.0:8093`). The browser preview loads ~35 MB of engine.
 
+`dist/` is gitignored by default. If the user asks to push the browser build,
+force-add the complete `dist/browser-preview/` export (`git add -f
+dist/browser-preview/`). Do not force-add/rebuild the APK unless requested.
+
 ---
 
 ## 3. Project layout
 
 ```
 project.godot            # 1920×1080 viewport, autoloads, gl_compatibility
-export_presets.cfg       # Web preset (export_path=dist/index.html)
+export_presets.cfg       # local/ignored; absent from fresh repo clone
 autoload/
   input_setup.gd         # input actions registered IN CODE (see §6.1)
   game_state.gd          # phase enum, score, lives, trauma, pause toggle
   hitstop.gd             # freeze-frames via Engine.time_scale=0 (§6.4)
 scenes/
   main.tscn  player.tscn  enemy.tscn  hud.tscn
+assets/characters/joe_307x539/
+  joe_frames.tres        # current runtime SpriteFrames library
+  walk/ jab/ fly_kick/ jump/ source/
+assets/fix_png_import.gd # 512px lossless/no-mipmap import preset
 scripts/
   main.gd                # enemy groups (right-side stream), stage content
                          # pattern ×3, respawn, title/game-over/win flow
   fighter.gd             # ALL shared movement/combat logic (base class)
-  player.gd              # combo table + input handling
+  player.gd              # armored jab, air kick, special + input handling
   enemy.gd               # AI + enemy attack table (class_name Enemy)
   camera_rig.gd          # follow + limits + trauma shake
-  art/fighter_art.gd     # PROCEDURAL character drawing (to be replaced — §7)
+  art/fighter_art.gd     # SpriteFrames-based Joe + procedural enemy drawing (§7)
+  art/joe_frames.gd      # legacy generated path list; no longer runtime source
   art/stage_art.gd       # procedural night street + parallax 1+2+3 (1080p coords)
   ui/hud.gd              # health/score/lives/banners/overlays (Control._draw)
+tools/
+  prep_sprites.cjs       # entry point for fixed-size source-animation processing
+  prep_sprites.py        # uses legacy cleaner in temp; preserves raw/runtime art
+  build_joe_spriteframes.gd  verify_joe_spriteframes.gd
 ```
 
 ### Key architectural rules — do not break these
@@ -89,13 +112,15 @@ scripts/
    `position.y` for jumps — it would corrupt y-sorting and lane clamping.
 2. **Coordinate system:** the game is authored natively in **1920×1080 units**.
    The old 640×360 design values were multiplied ×3. Timings (seconds) and
-   damage were deliberately **not** scaled. Character *art* is still drawn in
-   640×360 design units and scaled by `Fighter.DESIGN_SCALE = 3.0`.
-3. **Fighter ↔ art contract:** `fighter_art.gd` has no logic — Fighter pushes
-   pose fields every frame (`facing, moving, hurt, attacking, attack_active,
-   attack_name, anim_time, flash, airborne, size_mult`). Any replacement
-   renderer (sprite-based, §7) must keep this interface so combat code doesn't
-   change.
+   damage were deliberately **not** scaled. Procedural enemy art is drawn in
+   640×360 design units and scaled by `Fighter.DESIGN_SCALE = 3.0`; Joe's
+   sprite uses the fixed 307×539 source canvas, imported at 291×512 and
+   uniformly rendered at 0.75 scale (`base_scale = 1.0`).
+3. **Fighter ↔ art contract:** `fighter_art.gd` owns presentation, not combat
+   decisions. Fighter pushes pose fields every frame (`facing, moving, hurt,
+   attacking, attack_active, attack_hit, attack_progress, attack_name, anim_time, flash,
+   airborne, jump_h, jump_v, land_t, size_mult`). Keep this interface when
+   changing sprite presentation so combat rules remain independent.
 4. **Manual hit detection:** no physics areas. `_collect_hits()` does AABB
    tests in (x, lane_y) space during each attack's active window. Fighters
    have `collision_layer = 0 / mask = 0` — body-body collision is intentionally
@@ -108,13 +133,19 @@ scripts/
 
 | What | Where |
 | --- | --- |
-| Combo damage/reach/knockback/timings | `player.gd` → `COMBO` dict |
+| Player ground/air movement speed | `player.gd` → `_ready()` (`move_speed=319.68`, `depth_speed=241.92`; 28% below original values) |
+| Player avatar | `assets/ui/joe_avatar.png`, drawn at the top-left by `scripts/ui/hud.gd` |
+| HP frame/gauge | `assets/ui/hp_frame.png` and all ten segment layers retain the full **2172×724** source canvas, including transparent margins. Original art bounds: `Rect2(14, 17, 2143, 659)`; sloped black opening is the convex hull of the supplied segment alpha, with bbox `Rect2(181, 258, 1795, 181)`; gauge-alpha union: `Rect2(182, 259, 1793, 179)`. Ten full-canvas layers in `assets/ui/hp_segments/01.png`–`10.png` align without cropping; show `ceil(current_hp / max_hp × 10)` from left to right. Damage removes green/right segments first, leaving red/left last; zero HP uses the existing life-loss/respawn flow. Visual checks passed at 46/46, 23/46, 1/46, and 0 HP; zero HP consumed a life and respawn restored all 10. HUD artwork is now about 369 px wide (25% smaller; avatar unchanged); opening about 309×31 px at x=209, y=75. |
+| Character shadows | `fighter_art.gd` → pose-matched silhouettes; cast south, jump offset canceled |
+| Missed air-kick pose hold | `fighter_art.gd` → `AIR_KICK_POSE_DURATION` (0.50s total on a miss; hit keeps original pose duration) |
+| Jab timing/animation | `player.gd` → `COMBO["jab"]` (0.3467 s on hit; `whiff_duration=0.15` s if no hit); `fighter_art.gd` → `JAB_ANIMATION_SPEED_MULTIPLIER` (1.15× visual playback) |
+| Attack damage/reach/knockback/timings | `player.gd` → `COMBO` attack table (kick still 0.34s, active 0.07–0.18s) |
 | Enemy stats & attacks | `enemy.gd` → `configure()` + `ATTACKS` dict |
 | Enemy AI feel (range, cooldown, alignment) | `enemy.gd` → `aggro_range`, `preferred_range`, thresholds |
 | Enemy groups: triggers, composition, right-side spawn | `main.gd` → `GROUPS` |
 | Stage length / lane bounds | `main.gd` → `STAGE_WIDTH`, `LANE_TOP/BOTTOM` |
-| Jump height / airtime | `fighter.gd` → `JUMP_GRAVITY` (2940) + `player.gd` → `jump_velocity` (990) |
-| Depth scaling range | `fighter.gd` → `lerpf(0.90, 1.10, depth_n)` |
+| Jump height / airtime | `fighter.gd` → `JUMP_GRAVITY` (2646; 10% lower) + `player.gd` → `jump_velocity` (999.97; apex ≈189 px, +10%; airtime ≈0.756s) |
+| Depth scaling range | `fighter.gd` → `lerpf(0.90, 1.15, depth_n)` |
 | Camera shake strength | `camera_rig.gd` (27/21 px at full trauma) — **feed removed**: no `add_trauma` calls remain (shake-on-hit disabled by request) |
 
 ### Controls (input actions are in `input_setup.gd`)
@@ -178,8 +209,9 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   rim/sky-tint/contrast, plus a subtle extrusion stack (`stack_layers
   3 / shade 0.12 / fade 0.15` — a 5-layer/0.18 build was rejected by the
   user as "too much… exaggerated outlines"; do not darken or widen it
-  without asking). All 65 character textures mipmapped +
-  `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (never trade blur for shimmer).
+  without asking). The prior Pass 5 character textures were mipmapped +
+  `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (never trade blur for shimmer; the
+  current clip inventory is listed in Pass 6 / §7).
 - **Idle rebuilt from jab frame 1** (`idle_from_jab`): byte-identical to
   `jab/000.png`, so idle→jab has zero pop and the old illustration's
   palette/shadow mismatch is gone (old `animations/joe/idle.png` is now
@@ -189,22 +221,22 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   belt) displace fragments ABOVE the hip; legs, feet and the shadow
   stay planted. The old whole-sprite bob moved the baked shadow too —
   user: "he is levitating".
-- **Walk sizing:** `WALK_GROW`/`WALK_FAT` patches **REVERTED to 1.0**
-  (2026-12-08 — user delivers pre-sized frames for everything; walk
-  briefly reads ~219 tall until they arrive). Canvas 169×230, feet
-  row-aligned; idle/jab bodies exactly 220 tall.
+- **Pass 5 walk sizing (historical; superseded by Pass 6):** the then-current
+  57-frame source used `WALK_GROW`/`WALK_FAT = 1.0` and a 169×230 output
+  canvas, with its mean body height about 219 px. The current 29-frame walk
+  uses the 221×224 shared canvas and sizing documented in §7.
 - **Walk skin tone matched** to idle/jab (`match_skin_frame`): one gain
   per frame from the head zone, applied to skin-mask pixels only —
   alpha byte-identical, 0 changed px outside the mask.
-- **Contact shadow (idle + walk + jab):** `shadow.png` = the idle
-  silhouette, pure black, Gaussian-blurred; drawn squashed 0.18 under
-  the stance (shape comes from the character, not an oval),
-  `SHADOW_ALPHA = 0.8`, mirrors with facing, and offsets by
-  `-position.y` so it stays planted while a jump lifts the node.
-  Rejected along the way: ellipse blob "too basic", full southward
-  silhouette cast (reverted), 0.494 opacity "still transparent".
-- **Jump animation** (`animations/joe/up jump no attack`): user's
-  **new 5-frame set** (delivered 2026-12-08, replaced the old raws;
+- **Contact shadow in Pass 5 (superseded by Pass 6):** loaded the static
+  `shadow.png` idle silhouette, Gaussian-blurred and squashed 0.18 under the
+  stance at alpha 0.8; it mirrored with facing and canceled `position.y` on
+  jumps. An earlier south-cast experiment was reverted at the time; the user's
+  latest direction reintroduces a pose-matched, south-pointing silhouette in
+  Pass 6.
+- **Jump animation (Pass5 version; superseded by Pass6 below):** the
+  then-current 5-frame set from `animations/joe/up jump no attack`
+  (delivered 2026-12-08, later replaced by the current 4-frame set;
   old set remains in git history at `10f15be`). Renumbered subset of
   the same art: **1≡5** (extend, md5), 2 (apex), 3 (tuck), 4 (crouch).
   Frames 2 and 3 are drawn ~10 % small (raw heads 141/134 vs 148–150);
@@ -214,9 +246,9 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   ends (user rule, byte-identical by construction). Frames cropped
   union-X + own-bottom-Y: frames 2/3 bake height into the raws (feet
   216/242 px above the ground line) — stripping it makes the physics
-  node provide ALL the lift. Playback: rise maps phase 0→0.5 onto
-  frames 0→3 (takeoff = idle) and then **freezes on source 3 for the
-  whole descent** (user: "frame 3 is the one to freeze in mid air");
+  node provide ALL the lift. Pass 5 playback rose through frames 0→3
+  (takeoff = idle), then held source 3 during descent per the request at
+  that time; this hold pose was later corrected to source 2 (Pass 6 below).
   on touchdown the **landing absorb** plays source 4 (0.10 s) →
   source 5 (0.10 s) → idle, driven by **`art.land_t`** (physics-synced
   from `anim_time` in `fighter.gd` — a render-side timer lagged and
@@ -234,6 +266,120 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
   `take_hit` deal 0 and never break the animation. Mash output is now
   capped at one hit per 0.3467 s → smoke WIN moved ~14500 → 20239.
 
+**Pass 6 — latest animation drop integrated (2026-12-08):**
+- Processed `walking/1..29`, `Jab/1..4`, `fly kick/1..3`, and
+  `up jump no attack/1..4`. The pipeline now sorts unpadded numbers
+  numerically and finds `Jab` case-insensitively on Linux as well as Windows.
+- Regenerated the shared **221×224** sprite set and `joe_frames.gd`:
+  29 walk + 4 jab + 3 fly-kick + 3 runtime jump poses (raw frames 1, 2, 4;
+  source frame 3 is omitted). Idle remains byte-identical to `jab/000.png`;
+  the generated jump list wraps the selected poses in literal IDLE textures.
+- `fighter_art.gd` shows jump source frame 1 for one rendered frame, then
+  holds source frame 2 unchanged until landing; source frame 4 plays as the
+  0.10s landing absorb. During airborne `kick`, it holds the extended middle
+  pose (`fly_kick/001.png`) instead of cycling the three images.
+- **Jab leg stabilization:** `process_character.py` replaces the pixels from
+  y=104 to the bottom in jab frames 001-003 with the guard/idle lower body.
+  Punching arm and upper-body poses remain animated, while the feet and legs
+  stay planted across the jab.
+- **Pose-matched south-cast shadows:** Joe's shadow uses the currently displayed
+  sprite texture; procedural enemies redraw their current limb/body pose. Both
+  use 50%-opaque black silhouettes, flipped/compressed south from the feet,
+  with jump lift canceled so the shadow remains on the ground. `shadow.png` is
+  now legacy-only.
+- **Air-kick movement:** directional input continues controlling horizontal
+  and lane movement during the attack; the kick has no forced lunge, and jump
+  gravity continues. A same-frame Jump+Attack still prioritizes jump, so the
+  kick starts only on a later Attack press while airborne.
+- **Air-kick pose timing:** the middle pose extends to 0.50s total only when
+  the kick misses; if it hits, the original 0.34s pose duration remains.
+  Combat duration, active window (0.07–0.18s), damage, and hitboxes are unchanged.
+- **Jab animation playback:** visual progress runs at 1.15×. A confirmed hit
+  keeps the 0.3467s duration and 0.08–0.20s active window. If no enemy is hit
+  by 0.15s, the whiff ends then so another jab can be pressed sooner; damage
+  and hitbox values are unchanged.
+- **Combat values unchanged; jump-height adjustment history:** velocity
+  increased 990→1005 with gravity unchanged, raising the apex by ≈5 px.
+  Jab armor remains; hit jabs keep their existing timing, while whiffs end at
+  0.15s. Kick damage, hit timing, hitboxes, and other cooldowns stay unchanged.
+  Gravity was lowered 10% (2940→2646) and launch velocity set to
+  953.43 to preserve the ≈172 px apex. The latest height adjustment raises
+  launch velocity to 999.97 for a 10% higher ≈189 px apex; airtime is ≈0.756s.
+- Kept mipmaps enabled for all Joe sprite clips (the contact-shadow texture
+  remains un-mipmapped). Godot 4.3 import + boot, the animation-selection
+  check, and the full smoke run all passed; latest smoke WIN = frame 18902,
+  score 3600, 0 script errors. A focused jump check confirms source 1
+  (`jump/000.png`) for one rendered frame, source 2 (`jump/001.png`) held
+  throughout airtime, then source 4 (`jump/002.png`) on landing; source 3
+  is absent from the generated/runtime jump clip.
+
+**Pass 7 — PNG consistency & source-animation frames (2026-12-08, current):**
+- User chose to process the **raw source animations** and explicitly accepted
+  **307×539** as intentional, despite the earlier 221×224 runtime output.
+  `tools/prep_sprites.cjs` delegates to `tools/prep_sprites.py`, which stages
+  the existing tested alpha-cleanup/pose-normalization pipeline in a temp
+  directory, then places the results on fixed 307×539 transparent canvases.
+  `animations/joe/`, `assets/characters/joe/`, and `scripts/art/joe_frames.gd`
+  are untouched. The staging `TARGET_H=300` is a processing reference, not
+  the on-screen sprite scale.
+- Current output: `assets/characters/joe_307x539/` contains 42 PNGs, all
+  exactly 307×539: runtime idle 1, walk 29, jab 4, fly-kick 3, jump 3, plus
+  raw-source reference idle and omitted jump frame 3. Runtime jump is wrapped
+  by idle at both ends (5 SpriteFrames entries); `source_reference` keeps the
+  two source-only poses out of gameplay. Atlas packing was optional and not
+  used.
+- **Walk size + skin correction (current):** the established width fixes
+  remain (`1.10` width-only plus `1.03` thickness), with prior overall
+  `WALK_OVERALL_SCALE=1.039682` and `WALK_WIDTH_MULTIPLIER=1.133` retained.
+  The latest request applies `WALK_HEIGHT_ONLY_SCALE=0.98` to the visible walk
+  body only: 2% shorter, no intentional width scaling; feet stay bottom-anchored
+  and center-X placement is unchanged. Idle, Jab and other non-walk art remain
+  unchanged. Median walk alpha bbox is now 181×313 px (before height-only
+  change 181×320; idle 182×306); all frames fit the 307×539 canvas. Walk skin
+  is corrected per frame against the idle/Jab guard head-zone median RGB
+  `[235,139,77]`; only skin RGB is adjusted, alpha is preserved by the color
+  correction, and all 29 frame medians finish within 1 RGB level of reference.
+- `assets/characters/joe_307x539/joe_frames.tres` is the runtime `SpriteFrames`
+  library; `tools/build_joe_spriteframes.gd` builds it from the normalized
+  PNGs. It stores idle 1, walk 29 at 27.54 FPS (15% slower animation-only),
+  jab 4, fly-kick 3, jump 5 and source_reference 2. `fighter_art.gd` now reads its textures from this
+  resource while retaining its existing custom pose timing and 2.5D shader.
+- `assets/fix_png_import.gd` overwrites all 42 import sidecars: max size 512,
+  no mipmaps, `compress/mode=0` (lossless/no lossy compression),
+  `compress/high_quality=false`. The renderer sets `Sprite2D.texture_filter`
+  to NEAREST. Godot imports the 307×539 source canvases as uniform 291×512
+  textures under that cap. `SPRITE_FRAME_SCALE=0.75` and one feet-anchored,
+  center-X offset preserve Joe's prior ~220 px visible height across clips.
+  `main.tscn` includes an identity-white `CanvasModulate(1,1,1,1)`; the
+  existing Joe lighting shader is retained.
+- **Character smoothness/matte look (latest):** after another 20% reduction,
+  pre-downscale `UnsharpMask` is now 24% of original (76% less overall):
+  `140→33` for idle-from-Jab, walk, Jab, fly-kick and jump (previous 42);
+  raw-idle fallback `220→52` (previous 66). The shared 2.5D shader intensity
+  controls were also reduced 20% again: specular `0.04→0.032`, rim
+  `0.05→0.04`, normal strength `1.15→0.92`, contrast `1.015→1.012`, diffuse
+  `0.35→0.28` and sky tint `0.18→0.144`. NEAREST sampling and lossless/no-
+  mipmap imports remain; all 42 frames were regenerated, raw source untouched.
+- **Walk animation rate:** `SpriteFrames` walk rate is now 27.54 FPS, 15% below
+  32.4. This only changes frame cycling; player movement speed and combat timing
+  are unchanged.
+- Rebuild sequence: `node tools/prep_sprites.cjs` →
+  `godot --headless --editor --path . --import` →
+  `godot --headless --path . --script res://assets/fix_png_import.gd` →
+  re-run editor `--import` →
+  `godot --headless --path . --script res://tools/build_joe_spriteframes.gd` →
+  editor `--import` again. `prep_sprites.py` preserves the existing
+  `joe_frames.tres` when replacing its marked output folder.
+- Latest validation passed after the walk-only 2% height reduction: all 42
+  source PNGs remain 307×539; Godot imports them as 291×512;
+  `verify_joe_spriteframes.gd` checks animation counts, the 27.54 FPS walk
+  rate, nearest filtering, scale and white CanvasModulate; the main scene
+  booted for 120 frames without script errors. The Web release was rebuilt
+  into `dist/browser-preview/`; the live server's HTML, JS, WASM and PCK all
+  returned HTTP 200 with bytes matching disk. Raw source PNGs and `project.godot`
+  remain untouched; player movement and combat logic were unchanged. The APK
+  was not rebuilt.
+
 ---
 
 ## 5. Bugs found & fixed (READ THIS — history repeats)
@@ -246,9 +392,10 @@ server with correct wasm MIME. `dist/` is **gitignored** (35 MB wasm).
 | 4 | Export failed: "Target folder does not exist" | Godot does not create the output directory | `mkdir -p dist` before `--export-release` | Always pre-create export paths |
 | 5 | Simulated held input died after ~2 s (`move_right` silently released) | **Godot 4.3 quirk:** `Input.parse_input_event()` with `InputEventAction` releases other held action states | harness switched to `Input.action_press()/action_release()` (proven: multiple holds coexist, and `action_press` raises `is_action_just_pressed` on the same frame) | For *programmatic* input (tests/bots), never use `parse_input_event(InputEventAction)` for holds; use `action_press/release`. Real keyboard events are unaffected |
 | 6 | Download died with curl exit 23, disk full | `/tmp` is a **992 MB tmpfs**; the 1.0 GB Godot tpz filled it | moved download to `/home/user/.cache/` (has 20+ GB) | Big files → `/home/user/.cache` or `/home/user`, never `/tmp` |
-| 7 | Bot appeared "stuck" barely moving | Design behaviour: **attacking roots you** (no movement during ATTACK state). The bot spammed attack every 12 frames → attack-locked ~100 % of the time | harness only attacks while `enemies_alive > 0` | When writing test bots, mirror real player behaviour; rooting during attacks is intentional beat-'em-up design |
+| 7 | Bot appeared "stuck" barely moving | Most attacks root the player; the bot spammed grounded jab every 12 frames → attack-locked ~100% of the time. Air kick is the exception: held directional air control remains active. | Harness only attacks while `enemies_alive > 0` | When writing test bots, mirror real player behaviour; the grounded jab remains rooted by design. |
 | 8 | (design near-miss) Enter both *starts* the game and *pauses* it | Same key bound to `pause` + `ui_accept`; same-frame double fire | `GameState._pause_armed` latch: pause only fires after the key was **released once** while phase == PLAYING | When one key has two roles gated by phase, add a release-latch so the first press can't leak into the second role |
 | 9 | Walk skin-tone match silently changed 0 px (three debug rounds) | gains measured in RAW coordinate spaces: 1920×1080 walk rows 0–60 = only the bright crown highlight (<50 px → `continue`), raw idle rows 0–60 = empty space above the head (content starts y=65 → target `None`) | measure target AND frame in the SAME space — the shipped idle canvas, rows 0–60 = head+chest; apply gains after `paste` | Any per-image statistic: first confirm both sides are in identical coordinates/crops. Wrong-space code fails *silently* (guard `continue`/`None` return, no error) |
+| 10 | Current 1..29 walk set appeared scrambled | `sorted(filename)` orders `1, 10, 11, ..., 2` | `_png_frames()` sorts numbered filenames by integer | For unpadded animation filenames, always use numeric sorting. |
 
 ---
 
@@ -281,8 +428,8 @@ race the first timer.
 `SmokeTest="*res://tools/smoke_test.gd"` to `[autoload]` in `project.godot`,
 run `--headless --path . --quit-after 30000` (21600 px stage — a full
 run needs ~17 k frames; harness timeout is frame 28000), expect
-`SMOKE_RESULT: WIN` (score 1200; enemy AI uses `randf`, so the exact
-frame varies) and
+`SMOKE_RESULT: WIN` (latest run: frame 18902, score 3600; enemy AI uses
+`randf`, so the exact frame/score varies) and
 `grep -c "SCRIPT ERROR" log = 0`, then **remove the autoload line** before
 any commit/export (it must never ship).
 
@@ -309,31 +456,38 @@ respawn (full HP, i-frames), WIN at phase 3 (all groups spawned + cleared).
 - Stage: **21600 px wide** (7200 × 3, tripled 2026-12-06); camera limits
   0…21600 **always** (no wave locks — single continuous stage); content
   = one 7200 px pattern (3 groups) repeated ×3
-- Player sprite box: **141×220 px** (`base_scale = 1`, pre-scaled art);
-  procedural enemies: body height ≈ 132 px (44 design units × 3, `base_scale = 3`)
-- Depth scale 0.90 (far) → 1.10 (near); bruiser `size_mult = 1.28`
+- Joe's source frame is **307×539 px**, imported as **291×512 px** and
+  rendered with one **0.75** Sprite2D scale; visible standing body remains
+  ≈220 px before camera/depth scaling. Procedural enemies remain ≈132 px
+  (44 design units ×3, `base_scale = 3`). The old 221×224 output is legacy-only.
+- Depth scale 0.90 (far) → 1.15 (near); bruiser `size_mult = 1.28`
 
 ---
 
-## 7. Asset integration — DONE (2026-12-05)
+## 7. Joe sprite pipeline — current Pass 7 (updated 2026-12-08)
 
-Implemented as agreed (idle + walk + jab sprites; hurt/jump fall back
-to idle + existing FX; enemies stay procedural).
+Current runtime uses Pass 7's 307×539 source-animation outputs and
+`assets/characters/joe_307x539/joe_frames.tres` (details in §4). The
+`process_character.py` notes below document the legacy 221×224 pipeline and
+its cleanup/pose rules; Pass 7 reuses that cleaner in a temporary directory,
+but supersedes its old output size and import/filter settings. The current
+runtime still integrates idle, 29-frame walk, 4-frame Jab, three-pose
+non-attacking jump (raw sources 1, 2, and 4; source 3 omitted), and one held
+fly-kick pose. Player hit/death/special poses still use the existing fallback
+presentation; enemies, stage and FX remain procedural.
 
-**Pipeline — `tools/process_character.py`** (Python/Pillow/scipy):
-- Inputs are versioned in-repo: `animations/joe/idle.png` (user's 2D art,
-  native transparent alpha — used as-is; legacy dark-bg shots fall back to
-  the flood key; **`IDLE_MIRROR = False` — the art already faces RIGHT,
-  same as the walk**; a True setting was bug report #5: the idle then
-  rendered opposite to the walk every time the player stopped — now a
-  FALLBACK ONLY: since 2026-12-07 the idle is rebuilt from
-  `animations/joe/jab/1.png` (`idle_from_jab`, byte-identical to
-  `jab/000.png`)), `animations/joe/walking/0021-0077.png` (transparent
-  1920×1080) and `animations/joe/jab/{1,2,3,4,6,7,8}.png` (1080², no
-  frame 5; 8 ≡ 1) and `animations/joe/up jump no attack/{1,2,3,4,5}.png`
-  (1080², same native scale as jab → scaled with `s_idle`; the user's
-  new 5-frame set replacing the old raws; no scale patches — all
-  reverted 2026-12-08 in favour of the user's pre-sized frames).
+**Legacy normalization helper — `tools/process_character.py`** (Python/Pillow/scipy):
+- Current raw sources are versioned in-repo: `animations/joe/idle.png`
+  (native-alpha fallback), `walking/1..29.png`, `Jab/1..4.png`,
+  `fly kick/1..3.png`, and `up jump no attack/1..4.png` (the animation
+  frames are transparent 1920×1080). The jump runtime clip uses source frames
+  1, 2, and 4; source frame 3 remains in raw art but is omitted from outputs.
+  Directory lookup is case-insensitive and numbered files must be sorted
+  numerically (not lexicographically). Jab frame 1 == 4; jump frame 1 == 4.
+  `IDLE_MIRROR = False`; the art faces
+  RIGHT and `flip_h` handles left-facing. The active idle is rebuilt from
+  Jab frame 1 (`idle_from_jab`), byte-identical to `jab/000.png`; raw
+  `idle.png` remains the fallback if Jab sources are absent.
 - **Idle keying = border-connected flood, NOT a colour ramp.** A ramp
   (22→48 vs bg rgb(41,40,53)) transparency-ate the dark clothing — its
   distance from bg overlaps the ramp (user bug report: "character is now
@@ -346,56 +500,66 @@ to idle + existing FX; enemies stay procedural).
   the raw renders carry soft body alpha (only ~36 % fully opaque) which made
   Joe ghostly in-game; then largest-connected-component cleanup (kills
   render specks; without it the union bbox lies).
-- **Per-source scale** to `TARGET_H = 220`: idle and walk are different
-  resolutions — a single shared scale makes Joe shrink when he walks.
-  Walk specifically scales by the **mean solid body height**
-  (`solid_hs`, alpha>200, ≥6 px/row — the union bbox counts AA fringe
-  + shadow sliver and made the walk read smaller than idle), times
-  `WALK_GROW`/`WALK_FAT` (both reverted to 1.0 on 2026-12-08 — every
-  size patch removed pending the user's pre-sized frames) → walk
-  mean body ≈ 219, canvas height auto-grows (`ch = max(220,
-  ceil(crop_h·s_walk))`, currently 230).
+- **Legacy direct-run scale** targets `TARGET_H = 220`: walk maps its
+  **mean solid body height** (`solid_hs`, alpha>200, ≥6 px/row) to target
+  height; `WALK_GROW`/`WALK_FAT` remain 1.0. Direct `process_character.py`
+  runs emit the old 221×224 canvas. Pass 7 instead overrides `TARGET_H=300`
+  only in a temp run, then fits those cleaned poses onto 307×539 output frames
+  and applies the uniform 0.75 renderer scale.
 - **Skin-tone match** (`match_skin_frame`): walk skin read lighter
   than idle/jab (+6 green) — one gain per canvas-space frame from the
   head zone (rows 0–60), applied to skin-mask pixels ONLY (warm hue
   10–55°, excludes the red stripe/khaki/chrome). Verification standard:
   alpha byte-identical + 0 changed px outside the mask.
 - Shared trimmed box + bottom-anchored paste → feet planted, no jitter.
-- Outputs: `assets/characters/joe/idle.png` + `walk/000-056.png` +
-  `jab/000-006.png` + `jump/000-004.png` + **`shadow.png`** (idle
-  silhouette, pure black, blurred — the runtime contact shadow,
-  §4 Pass 5), all on one shared canvas (169×230, ~2 MB) +
-  regenerates `scripts/art/joe_frames.gd` (path constants + `WALK_FPS
-  = 45` + `JUMP` list wrapped with IDLE at both ends).
-- **Cycle = the WHOLE clip, 57 frames 0021→0077** (frame 0077 ≈ 0021, seam
-  diff at the consecutive-frame level). The earlier "period 25" detection
-  was wrong: one stride is ~56 frames (together → one leg leads → together
-  → other leg leads), so a 25-frame cut looped only the first half — the
-  user's "keeps looping the left leg" report. Tune feel via `WALK_FPS`
-  (30 = source-native; 57 frames → 1.9 s full stride).
-- **After regenerating art you MUST re-run `--import`** before running or
-  exporting — new PNGs have no `.import` yet (runtime: "No loader found"
-  → null texture → `get_height` spam).
-- Textures use **`load()` at runtime**, not `preload` (import-order safety).
+- Legacy direct-run outputs are `idle.png`, `walk/000-028.png`,
+  `jab/000-003.png`, `fly_kick/000-002.png`, `jump/000-002.png`, and
+  **`shadow.png`**, all on 221×224. The generated `joe_frames.gd` exposes
+  `WALK`, `JAB`, `FLY_KICK`, and `JUMP`; `JUMP` wraps selected poses with IDLE.
+  Legacy sidecars historically used mipmaps; the current Pass 7 frames instead
+  use `assets/fix_png_import.gd` (512 cap, no mipmaps, lossless) and explicit
+  NEAREST filtering on Joe's Sprite2D.
+- **Walk cycle:** use every source frame 1..29, in numeric order. The unpadded
+  filenames mean lexical sorting would scramble the sequence. The current walk
+  SpriteFrames speed is 27.54 FPS, a 15% animation-only reduction from 32.4;
+  player movement speed is unchanged and remains separate in `player.gd`.
+- **After regenerating art, re-run the Pass 7 import-fixer/build sequence in
+  §4** before running or exporting. New PNGs need sidecars and the final
+  `joe_frames.tres` must be rebuilt from the imported textures.
+- Current renderer preloads the `SpriteFrames` resource; do not replace it with
+  the legacy `joe_frames.gd` path arrays unless intentionally reverting to the
+  221×224 legacy asset set.
 
 **Renderer — `scripts/art/fighter_art.gd` dual mode** (§3.3 pose
 interface unchanged):
 - `kind == "player"` → Sprite2D child built lazily in the `kind` setter;
-  `base_scale = 1.0`; `position = (-w/2, -h)` (feet at fighter origin);
-  `_update_sprite` picks idle/walk/jab from the pose fields (jab driven
-  by `attack_progress`), `flip_h = facing == -1`, pushes shader params
+  source frames come from preloaded `joe_frames.tres`; child scale is 0.75,
+  filtering is NEAREST, and `_set_sprite_pose` applies one center-X/feet-bottom
+  offset from the imported frame size (feet at fighter origin). `base_scale=1.0`.
+  `_update_sprite` picks idle/walk/jab/jump/fly-kick from pose fields
+  (jab by `attack_progress`; air kick holds `fly_kick/001.png`; jump shows
+  raw 1 once, then holds raw 2; landing raw 4 is timed by `land_t`),
+  `flip_h = facing == -1`,
+  pushes shader params
   (`facing`, `idle_bob`), hit flash via `self_modulate = Color(3,3,3)`
   (overbright; parent `modulate` keeps alpha for spawn/invuln effects).
-  `_draw` (parent CanvasItem, under the sprite) renders the contact
-  shadow in every state — `SHADOW_SQUASH 0.18 / SHADOW_ALPHA 0.8`,
-  `load()`d `shadow.png`, flip with facing, `-position.y` for jumps.
+  `_draw` (parent CanvasItem, under the sprite) derives Joe's shadow from the
+  current `_sprite.texture`, black-tints it at `SHADOW_ALPHA = 0.5`, and
+  flips/compresses it toward screen-south. It cancels `position.y` so jump
+  shadows stay on the ground; procedural enemies redraw their current pose
+  using the same 50% opacity.
+- Air-kick movement exception: while `attack_name == "kick"` and airborne,
+  `player.gd` keeps reading directional input and Fighter applies it to x/lane
+  without leaving `State.ATTACK`. No kick lunge; grounded jab/special remain
+  rooted and their input lockout is unchanged.
 - All other kinds → procedural draw as before **plus `queue_redraw()`
   each frame** (latent bug fixed: the original `_draw` never re-ran, so
   procedural walk legs/hurt lean/flash were frozen after frame 1).
 - `scripts/fighter.gd`: `DESIGN_SCALE` const → `art.base_scale`
   (procedural 3.0, sprites 1.0) in the depth-scale line.
-- `project.godot`: `default_texture_filter` 0 → **1 (linear)** — pre-scaled
-  art wants bilinear; procedural paths unaffected.
+- `project.godot` keeps the global default texture filter at **1 (linear)**
+  for other canvas art; Pass 7 explicitly overrides Joe's Sprite2D to NEAREST.
+  Procedural paths are unaffected.
 
 **Art notes:** idle is near-frontal (user's pose), walk frames face RIGHT —
 `flip_h` handles `facing == -1`. Breathing = shader upper-body bob on
@@ -405,10 +569,11 @@ interface unchanged):
 deleted; `camera_rig.gd`'s trauma shake code still exists but nothing
 feeds it (re-add by calling `GameState.add_trauma()`).
 
-**Validation:** §6.5 harness → **WIN ~frame 5000, score 1200, 0 SCRIPT
-ERROR** (4988 latest, no deaths post-difficulty-pass; procedural baseline
-was 5523); death+respawn path still exercised in earlier runs; web
-re-exported. All raw inputs live in `animations/joe/` so the pipeline is
+**Pass 6 validation (historical, 2026-12-08):** Godot 4.3 `--import`, a
+120-frame headless boot, the §6.5 smoke run, and a temporary animation check
+passed on the legacy 221×224 set. Pass 7 validation and the retained
+`tools/verify_joe_spriteframes.gd` check are recorded in §4. No export was
+rebuilt. All raw art inputs remain in `animations/joe/`, so processing is
 reproducible from the repo alone.
 
 **User bug reports fixed (2026-12-05):** (1) walk looped one leg → cycle
@@ -457,7 +622,7 @@ independence/self-drift request is still parked.)
 
 ## 8. Roadmap (from README, prioritised)
 
-- [x] §7 asset pipeline (done 2026-12-05: idle + walk integrated, see §7)
+- [x] §7 Joe sprite pipeline (updated 2026-12-08: idle/walk/Jab/jump/fly-kick integrated)
 - [ ] SFX + music (hit confirm, whiff, stage theme) — none exist yet
 - [ ] Real attack/hit/death sprite frames; downed/enemy grab states
 - [ ] More enemy archetypes (knife, charger) + boss
@@ -466,8 +631,8 @@ independence/self-drift request is still parked.)
 
 ## 9. Known limitations / tech debt
 
-- Player art is real sprites (idle + walk + jab; §7); **all enemy/stage art is
-  still procedural placeholder**
+- Player art is real sprites (idle + walk + jab + jump + fly-kick; §7);
+  **all enemy/stage art is still procedural placeholder**
 - No sound at all
 - Balance untested against human players
 - `stage_art.gd` redraws the whole screen every frame (fine at this scale;
@@ -494,11 +659,12 @@ independence/self-drift request is still parked.)
   idle illustration (user: "character blurs when I start walking"), and
   pre-sharpening lets BOX average the overshoot into edge contrast;
   a POST-downscale unsharp remains banned (it reintroduces halos), (2)
-  character + panorama textures
-  import with `mipmaps/generate=true` and draw with
-  `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (the depth scale 0.90–1.10
-  minifies below native density — plain LINEAR aliases every frame),
-  (3) `fighter._update_visual` rounds `position`/jump, and `camera_rig`
+  panorama textures and the legacy Joe output still use mipmaps with
+  `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS`. **Pass 7's active Joe set is the
+  deliberate exception** per the latest pixel-art request: max size 512,
+  no mipmaps, lossless import, and NEAREST filtering (see §4); do not copy
+  the legacy setting back onto `joe_307x539`. (3)
+  `fighter._update_visual` rounds `position`/jump, and `camera_rig`
   follows the player EXACTLY — no lerp: a lerped camera rounded each
   frame advances in uneven steps, wobbling the character ±1px on screen
   only while the camera scrolls (user: sharp with still background,
