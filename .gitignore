@@ -1,0 +1,9 @@
+# Godot 4 cache
+.godot/
+
+# Exports
+export_presets.cfg
+*.translation
+
+# Web export build
+dist/
