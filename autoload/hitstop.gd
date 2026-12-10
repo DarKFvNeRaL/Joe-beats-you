@@ -21,10 +21,6 @@ func freeze(duration_sec: float) -> void:
 		Engine.time_scale = 0.0
 
 
-func is_frozen() -> bool:
-	return _frozen
-
-
 func _process(_delta: float) -> void:
 	if _frozen and Time.get_ticks_msec() >= _until_ms:
 		_frozen = false

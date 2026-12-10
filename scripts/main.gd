@@ -1,8 +1,8 @@
 extends Node2D
-## Game director: builds the stage, spawns the player, and streams enemy
-## groups in from the RIGHT as the player advances — one continuous
-## stage, no camera locks, no wave banners (groups are invisible
-## pacing). Handles the title / game-over / win flow.
+## Game director: builds the stage, spawns the player, and queues enemy
+## groups from the RIGHT as the player advances. Only one enemy is active at
+## a time; each next fighter enters after the previous KO. One continuous
+## stage, no camera locks or wave banners. Handles the title / game-over / win flow.
 ##
 ## All spatial values are 1080p units (native 1920×1080).
 
@@ -20,9 +20,10 @@ const STAGE_COPIES := 3        # segments in the stage
 ## character can never stand on top of parallax 2.
 const LANE_TOP := 828.0
 const LANE_BOTTOM := 1080.0
+const ENEMY_ENTRY_GAP := 1.65  # let the previous KO fade before the next entrance
 
-## Invisible pacing groups: spawn when the player crosses `trigger`;
-## members appear just off the RIGHT edge of the view and walk in.
+## Invisible pacing groups: enqueue when the player crosses `trigger`;
+## one enemy at a time appears just off the RIGHT edge and walks in.
 ## BASE = one 7200 px segment (3 groups); GROUPS = pattern × STAGE_COPIES
 ## (9 groups / triggers 1260…20100 after the triple).
 const BASE_GROUPS: Array = [
@@ -59,6 +60,8 @@ var hud: Control
 var world: Node2D
 
 var enemies_alive := 0
+var enemy_spawn_queue: Array[Dictionary] = []
+var enemy_spawn_delay := 0.0
 var groups_spawned := 0
 var respawn_pending := false
 var respawn_timer := 0.0
@@ -77,9 +80,6 @@ func _ready() -> void:
 
 	var stage := STAGE_ART.new()
 	stage.name = "Stage"
-	stage.lane_top = LANE_TOP
-	stage.lane_bottom = LANE_BOTTOM
-	stage.stage_width = int(STAGE_WIDTH)
 	add_child(stage)
 
 	world = Node2D.new()
@@ -122,6 +122,7 @@ func _physics_process(delta: float) -> void:
 					respawn_pending = false
 					_try_respawn()
 			_check_spawn_triggers()
+			_advance_enemy_spawn_queue(delta)
 			_check_win()
 		GameState.Phase.GAME_OVER, GameState.Phase.WIN:
 			if Input.is_action_just_pressed("ui_accept"):
@@ -140,33 +141,41 @@ func _check_spawn_triggers() -> void:
 
 func _spawn_group(index: int) -> void:
 	var g: Dictionary = GROUPS[index]
-	var i := 0
-	for s in g["spawns"]:
-		var e := ENEMY_SCENE.instantiate() as Enemy
-		e.configure(String(s["kind"]))
-		e.lane_top = LANE_TOP
-		e.lane_bottom = LANE_BOTTOM
-		e.bounds_x = Vector2(30.0, STAGE_WIDTH - 30.0)
-		# Appear from the right: just beyond the view edge (camera ≈
-		# player, view edge ≈ player.x + 960), staggered per member.
-		var spawn_x: float = minf(
-			player.position.x + 1150.0 + float(i) * 150.0,
-			STAGE_WIDTH - 60.0)
-		e.position = Vector2(spawn_x, float(s["lane"]))
-		e.died.connect(_on_enemy_died)
-		world.add_child(e)
-		enemies_alive += 1
-		i += 1
+	for spawn_data in g["spawns"]:
+		enemy_spawn_queue.append((spawn_data as Dictionary).duplicate(true))
+
+
+func _advance_enemy_spawn_queue(delta: float) -> void:
+	if player == null or player.dead or respawn_pending:
+		return
+	if enemy_spawn_delay > 0.0:
+		enemy_spawn_delay = maxf(enemy_spawn_delay - delta, 0.0)
+	if enemies_alive > 0 or enemy_spawn_queue.is_empty() or enemy_spawn_delay > 0.0:
+		return
+
+	var spawn_data: Dictionary = enemy_spawn_queue.pop_front()
+	var e := ENEMY_SCENE.instantiate() as Enemy
+	e.configure(String(spawn_data.get("kind", "thug")))
+	e.lane_top = LANE_TOP
+	e.lane_bottom = LANE_BOTTOM
+	e.bounds_x = Vector2(30.0, STAGE_WIDTH - 30.0)
+	# Each queued fighter enters just beyond the right edge of the view.
+	var spawn_x: float = minf(player.position.x + 1150.0, STAGE_WIDTH - 60.0)
+	e.position = Vector2(spawn_x, float(spawn_data.get("lane", LANE_TOP)))
+	e.died.connect(_on_enemy_died)
+	world.add_child(e)
+	enemies_alive += 1
 
 
 func _check_win() -> void:
-	if groups_spawned >= GROUPS.size() and enemies_alive == 0:
+	if groups_spawned >= GROUPS.size() and enemies_alive == 0 and enemy_spawn_queue.is_empty():
 		GameState.set_phase(GameState.Phase.WIN)
 		hud.banner("", 0.0)
 
 
 func _on_enemy_died(fighter: Fighter) -> void:
 	enemies_alive = maxi(enemies_alive - 1, 0)
+	enemy_spawn_delay = ENEMY_ENTRY_GAP
 	var e := fighter as Enemy
 	var value := 250 if e != null and e.kind == "bruiser" else 100
 	GameState.add_score(value)

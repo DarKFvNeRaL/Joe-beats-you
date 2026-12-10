@@ -1,17 +1,23 @@
 extends SceneTree
-## Set consistent pixel-art import settings on the generated 307x539 frames.
-## Nearest filtering is applied to the runtime Sprite2D (not a PNG import flag).
+## Apply one lossless, no-mipmap import profile to Joe and punk character PNGs.
+## Nearest filtering is a CanvasItem runtime setting, not a PNG import option.
 
-const TARGET_DIR := "res://assets/characters/joe_307x539"
+const TARGET_DIRS := [
+	"res://assets/characters/joe_307x539",
+	"res://assets/characters/joe_palette",
+	"res://assets/characters/enemy_punk",
+]
 
 
 func _initialize() -> void:
-	var count := _visit(TARGET_DIR)
+	var count := 0
+	for target_dir in TARGET_DIRS:
+		count += _visit(target_dir)
 	if count <= 0:
-		push_error("No PNG import sidecars found under " + TARGET_DIR)
+		push_error("No character PNG import sidecars found")
 		quit(1)
 		return
-	print("PNG_IMPORT_FIXED: ", count, " files; max_size=512, no mipmaps, lossless, nearest at runtime")
+	print("CHARACTER_PNG_IMPORTS_FIXED: ", count, " files; max_size=512, no mipmaps, lossless, nearest at runtime")
 	quit(0)
 
 

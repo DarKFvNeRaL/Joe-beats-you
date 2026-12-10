@@ -1,0 +1,105 @@
+{
+  "target_height_px_1080p": 223.0,
+  "target_height_game_units": 223.0,
+  "scale_factor": 0.8626692456479691,
+  "scale_percent": 86.26692456479691,
+  "measurement": "longest dimension of visible alpha bounds (alpha >= 1), as if horizontal poses were rotated upright; measured in 1920x1080 logical game units",
+  "scale_scope": "enemy_punk_only",
+  "application": "uniform nearest-neighbour scaling for enemy-punk PNGs only, centered horizontally about the fixed feet anchor; Joe PNG sizes stay at source-pipeline geometry",
+  "joe_size_policy": "source_pipeline_geometry",
+  "joe_source_pipeline_reference": {
+    "smallest_pose": {
+      "character": "joe",
+      "frame": "fly_kick/002.png",
+      "visible_extent_canvas_px": 238,
+      "visible_extent_1080p_game_units": 186.514286,
+      "canvas_px": [
+        307,
+        539
+      ]
+    },
+    "tallest_pose": {
+      "character": "joe",
+      "frame": "jump_up/006.png",
+      "visible_extent_canvas_px": 321,
+      "visible_extent_1080p_game_units": 251.559184,
+      "canvas_px": [
+        307,
+        539
+      ]
+    }
+  },
+  "character_size_multiplier": 1.1,
+  "depth_lane_zoom": "disabled; lane position affects y-sorting only",
+  "raw_animation_sources_modified": false,
+  "runtime_sprite_scales_unchanged": {
+    "joe": 0.75,
+    "enemy_punk": 1.0
+  },
+  "godot_texture_size_limit_px": 512,
+  "canvases_preserved": {
+    "joe": [
+      307,
+      539
+    ],
+    "enemy_punk": [
+      372,
+      241
+    ]
+  },
+  "feet_anchors_source_canvas_y": {
+    "joe": 539.0,
+    "enemy_punk": 235.0
+  },
+  "frame_counts": {
+    "joe_processed": 95,
+    "joe_runtime": 95,
+    "enemy_punk": 54
+  },
+  "pre_scale": {
+    "smallest_pose": {
+      "character": "enemy_punk",
+      "frame": "reactions/hard_stun/000.png",
+      "visible_extent_canvas_px": 173,
+      "visible_extent_1080p_game_units": 190.3,
+      "canvas_px": [
+        372,
+        241
+      ]
+    },
+    "tallest_pose": {
+      "character": "enemy_punk",
+      "frame": "idle/000.png",
+      "visible_extent_canvas_px": 203,
+      "visible_extent_1080p_game_units": 223.3,
+      "canvas_px": [
+        372,
+        241
+      ]
+    }
+  },
+  "post_scale": {
+    "smallest_pose": {
+      "character": "enemy_punk",
+      "frame": "reactions/hard_stun/000.png",
+      "visible_extent_canvas_px": 173,
+      "visible_extent_1080p_game_units": 190.3,
+      "canvas_px": [
+        372,
+        241
+      ]
+    },
+    "tallest_pose": {
+      "character": "enemy_punk",
+      "frame": "idle/000.png",
+      "visible_extent_canvas_px": 203,
+      "visible_extent_1080p_game_units": 223.3,
+      "canvas_px": [
+        372,
+        241
+      ]
+    }
+  },
+  "incremental_scale_factor": 1.0,
+  "previous_factor_carried_forward": 0.8626692456479691
+}

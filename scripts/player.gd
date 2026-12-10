@@ -1,28 +1,51 @@
 extends Fighter
-## The player: uninterruptible armored jab, air kick, and a health-costing special.
-## Distances/knockback are in 1080p units; timings and damage unchanged.
+## The player: a queued four-hit ground combo, air kick, and health-costing special.
+## Spatial values are in 1080p units; move timing and damage are configured below.
+
+const SOFT_HITSTUN := 0.52
+const STRONG_HITSTUN := 0.70
+const HEAD_KICK_KNOCKDOWN := 1.05
+const AIR_KICK_KNOCKDOWN := 1.05
+const KNOCKDOWN_ARC_KNOCKBACK := Fighter.KNOCKDOWN_ARC_HORIZONTAL_SPEED
+const STRONG_PUNCH_BASE_DURATION := 0.46  # +15%; at 80% rate the move lasts 0.575s
+const STRONG_PUNCH_ANIMATION_RATE := 0.8  # 20% slower; 80% rate takes 1.25x as long
 
 const COMBO: Dictionary = {
 	"jab": {
-		"duration": 0.3467, "active_start": 0.08, "active_end": 0.20,
-		"damage": 5, "knockback": 210.0, "reach": 102.0, "lane_range": 60.0,
-		"lunge": 0.0, "combo_next": "hook", "armor": true,
-		"whiff_duration": 0.15,
+		"duration": 0.3467, "active_start": 0.11, "active_end": 0.23,
+		"damage": 5, "knockback": 0.0, "reach": 102.0, "lane_range": 60.0,
+		"lunge": 0.0, "combo_next": "jab_2", "armor": true,
+		"whiff_duration": 0.3467, "hitstun": SOFT_HITSTUN, "combo_chain": true,
+		"reaction_frame": 0,
 	},
-	"hook": {
-		"duration": 0.28, "active_start": 0.07, "active_end": 0.17,
-		"damage": 6, "knockback": 270.0, "reach": 108.0, "lane_range": 60.0,
-		"lunge": 78.0, "combo_next": "upper",
+	"jab_2": {
+		"duration": 0.3467, "active_start": 0.11, "active_end": 0.23,
+		"damage": 5, "knockback": 0.0, "reach": 102.0, "lane_range": 60.0,
+		"lunge": 0.0, "combo_next": "strong_punch", "armor": true,
+		"whiff_duration": 0.3467, "hitstun": SOFT_HITSTUN,
+		"combo_chain": true, "combo_rehit": true, "reaction_frame": 1,
 	},
-	"upper": {
-		"duration": 0.44, "active_start": 0.10, "active_end": 0.22,
-		"damage": 11, "knockback": 690.0, "reach": 120.0, "lane_range": 72.0,
-		"lunge": 120.0, "combo_next": "",
+	"strong_punch": {
+		"duration": STRONG_PUNCH_BASE_DURATION / STRONG_PUNCH_ANIMATION_RATE,
+		"active_start": 0.10, "active_end": 0.24,
+		"damage": 8, "knockback": 700.0, "reach": 116.0, "lane_range": 60.0,
+		"lunge": 0.0, "combo_next": "head_kick",
+		"hitstun": STRONG_HITSTUN, "hard_stun": true,
+		"combo_chain": true, "combo_rehit": true,
+	},
+	"head_kick": {
+		"duration": 0.52, "active_start": 0.16, "active_end": 0.31,
+		"damage": 10, "knockback": KNOCKDOWN_ARC_KNOCKBACK, "reach": 132.0, "lane_range": 72.0,
+		"lunge": 0.0, "combo_next": "", "knockdown": true,
+		"knockdown_duration": HEAD_KICK_KNOCKDOWN, "combo_rehit": true,
+		"knockdown_arc": true,
 	},
 	"kick": {
 		"duration": 0.34, "active_start": 0.07, "active_end": 0.18,
-		"damage": 8, "knockback": 360.0, "reach": 120.0, "lane_range": 66.0,
+		"damage": 8, "knockback": KNOCKDOWN_ARC_KNOCKBACK, "reach": 120.0, "lane_range": 66.0,
 		"lunge": 0.0, "air_control": true, "combo_next": "",
+		"knockdown": true, "knockdown_duration": AIR_KICK_KNOCKDOWN,
+		"knockdown_arc": true,
 	},
 	"special": {
 		"duration": 0.55, "active_start": 0.12, "active_end": 0.44,
@@ -57,10 +80,13 @@ func _update_control(delta: float) -> void:
 	if land_lock > 0.0:
 		land_lock = maxf(land_lock - delta, 0.0)
 
-	# The grounded jab and special remain rooted/locked. During an airborne
-	# kick only, keep reading directional input so x and lane movement remain
-	# responsive throughout the attack; do not allow another attack to start.
+	# Queue one follow-up press while a combo move is in progress. The base
+	# fighter starts the next configured move when this attack recovers.
+	# Air kicks and specials have no combo_next, so their controls stay as-is.
 	if state == State.ATTACK:
+		if Input.is_action_just_pressed("attack") \
+				and String(attack.get("combo_next", "")) != "":
+			combo_queued = true
 		if attack_name == "kick" and jump_height > 0.0:
 			move_dir = _read_move_input()
 		return

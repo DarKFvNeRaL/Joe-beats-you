@@ -18,16 +18,36 @@ const HEALTH_SEGMENT_PATHS := [
 ]
 # Keep the full 2172×724 source canvas; size/center its original artwork bounds.
 const HEALTH_FRAME_CONTENT_RECT := Rect2(14.0, 17.0, 2143.0, 659.0)
-const HEALTH_FRAME_WIDTH := 369.0 # 25% smaller than the previous 492 px width
+const HEALTH_FRAME_WIDTH := 369.0 * 0.70 # 30% smaller; Joe's portrait stays unchanged
+const SHINE_INTERVAL := 5.0
+const SHINE_PASS_DURATION := 1.0
+const SHINE_SHADER_SOURCE := """
+shader_type canvas_item;
+uniform float shine_progress : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+	vec4 mask_texture = texture(TEXTURE, UV);
+	float diagonal = UV.x + UV.y * 0.35;
+	float sweep_center = mix(-0.25, 1.55, shine_progress);
+	float distance_to_band = abs(diagonal - sweep_center);
+	float core = 1.0 - smoothstep(0.012, 0.060, distance_to_band);
+	float halo = 1.0 - smoothstep(0.025, 0.160, distance_to_band);
+	float shine_alpha = mask_texture.a * clamp(core * 0.50 + halo * 0.18, 0.0, 0.72);
+	COLOR = vec4(1.0, 0.98, 0.90, shine_alpha);
+}
+"""
 
 var main: Node2D
-var score := 0
-var lives := 3
 var banner_label := ""
 var banner_time := 0.0
 var _player_avatar: Texture2D
 var _health_frame: Texture2D
 var _health_segments: Array[Texture2D] = []
+var _shine_shader: Shader
+var _avatar_shine_overlay: TextureRect
+var _health_frame_shine_overlay: TextureRect
+var _health_segment_shine_overlays: Array[TextureRect] = []
+var _shine_elapsed := 0.0
 
 
 func _ready() -> void:
@@ -40,10 +60,39 @@ func _ready() -> void:
 		var segment := load(path) as Texture2D
 		if segment != null:
 			_health_segments.append(segment)
-	GameState.score_changed.connect(_on_score_changed)
-	GameState.lives_changed.connect(_on_lives_changed)
-	score = GameState.score
-	lives = GameState.lives
+
+	_shine_shader = Shader.new()
+	_shine_shader.code = SHINE_SHADER_SOURCE
+	if _player_avatar != null:
+		_avatar_shine_overlay = _create_shine_overlay(
+			"AvatarShine", _player_avatar, Rect2(30.0, 24.0, 132.0, 132.0)
+		)
+	if _health_frame != null:
+		var frame_rect := _get_health_frame_rect()
+		_health_frame_shine_overlay = _create_shine_overlay(
+			"HealthFrameShine", _health_frame, frame_rect
+		)
+		for i in range(_health_segments.size()):
+			_health_segment_shine_overlays.append(_create_shine_overlay(
+				"HealthSegmentShine%d" % i, _health_segments[i], frame_rect
+			))
+
+
+func _create_shine_overlay(node_name: String, texture: Texture2D, rect: Rect2) -> TextureRect:
+	var overlay := TextureRect.new()
+	overlay.name = node_name
+	overlay.texture = texture
+	overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	overlay.stretch_mode = TextureRect.STRETCH_SCALE
+	overlay.position = rect.position
+	overlay.size = rect.size
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.material = ShaderMaterial.new()
+	(overlay.material as ShaderMaterial).shader = _shine_shader
+	overlay.visible = false
+	add_child(overlay)
+	return overlay
 
 
 func _touch() -> bool:
@@ -59,15 +108,8 @@ func banner(text: String, duration: float = 1.4) -> void:
 	banner_time = duration
 
 
-func _on_score_changed(value: int) -> void:
-	score = value
-
-
-func _on_lives_changed(value: int) -> void:
-	lives = value
-
-
 func _process(delta: float) -> void:
+	_update_shine(delta)
 	if banner_time > 0.0:
 		banner_time -= delta
 		if banner_time <= 0.0:
@@ -75,14 +117,68 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _update_shine(delta: float) -> void:
+	if GameState.phase != GameState.Phase.PLAYING:
+		_shine_elapsed = 0.0
+		_set_shine_overlay(_avatar_shine_overlay, false, 0.0)
+		_set_health_shine(false, 0.0)
+		return
+
+	_shine_elapsed += delta
+	var avatar_active := false
+	var health_active := false
+	var progress := 0.0
+	if _shine_elapsed >= SHINE_INTERVAL:
+		var cycle_position := fposmod(_shine_elapsed - SHINE_INTERVAL, SHINE_INTERVAL)
+		if cycle_position < SHINE_PASS_DURATION:
+			avatar_active = true
+			progress = cycle_position / SHINE_PASS_DURATION
+		elif cycle_position < SHINE_PASS_DURATION * 2.0:
+			health_active = true
+			progress = (cycle_position - SHINE_PASS_DURATION) / SHINE_PASS_DURATION
+
+	_set_shine_overlay(_avatar_shine_overlay, avatar_active, progress)
+	_set_health_shine(health_active, progress)
+
+
+func _set_health_shine(active: bool, progress: float) -> void:
+	_set_shine_overlay(_health_frame_shine_overlay, active, progress)
+	var visible_segments := 0
+	if active and main != null and is_instance_valid(main):
+		var player = main.get("player")
+		if player != null and is_instance_valid(player):
+			var hp_ratio := clampf(
+				float(player.get("health")) / float(maxi(int(player.get("max_health")), 1)),
+				0.0, 1.0
+			)
+			visible_segments = ceili(hp_ratio * float(_health_segment_shine_overlays.size()))
+	for i in range(_health_segment_shine_overlays.size()):
+		_set_shine_overlay(
+			_health_segment_shine_overlays[i], active and i < visible_segments, progress
+		)
+
+
+func _set_shine_overlay(overlay: TextureRect, active: bool, progress: float) -> void:
+	if overlay == null:
+		return
+	overlay.visible = active
+	if active:
+		var shine_material := overlay.material as ShaderMaterial
+		if shine_material != null:
+			shine_material.set_shader_parameter("shine_progress", clampf(progress, 0.0, 1.0))
+		overlay.queue_redraw()
+
+
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var phase := GameState.phase
+	var score_value := GameState.score
+	var lives_value := GameState.lives
 
 	if phase == GameState.Phase.PLAYING:
 		_draw_health()
-		_draw_score(font)
-		_draw_lives(font)
+		_draw_score(font, score_value)
+		_draw_lives(font, lives_value)
 		_draw_foes(font)
 
 	if banner_time > 0.0 and banner_label != "":
@@ -94,15 +190,27 @@ func _draw() -> void:
 		GameState.Phase.TITLE:
 			_draw_title(font)
 		GameState.Phase.GAME_OVER:
-			_draw_game_over(font)
+			_draw_game_over(font, score_value)
 		GameState.Phase.WIN:
-			_draw_win(font)
+			_draw_win(font, score_value)
 
 	if get_tree().paused and phase == GameState.Phase.PLAYING:
 		draw_rect(Rect2(0, 0, 1920, 1080), Color(0.02, 0.02, 0.06, 0.55))
 		draw_string(font, Vector2(963.0, 513.0), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, -1, 90, Color(0, 0, 0, 0.8))
 		draw_string(font, Vector2(960.0, 510.0), "PAUSED", HORIZONTAL_ALIGNMENT_CENTER, -1, 90, Color(1.0, 0.85, 0.25))
 		draw_string(font, Vector2(960.0, 630.0), "TAP TO RESUME" if _touch() else "ENTER / ESC TO RESUME", HORIZONTAL_ALIGNMENT_CENTER, -1, 39, Color(0.8, 0.82, 0.95))
+
+
+func _get_health_frame_rect() -> Rect2:
+	var frame_scale := HEALTH_FRAME_WIDTH / HEALTH_FRAME_CONTENT_RECT.size.x
+	var content_height := HEALTH_FRAME_CONTENT_RECT.size.y * frame_scale
+	var content_y := 24.0 + (132.0 - content_height) * 0.5
+	return Rect2(
+		180.0 - HEALTH_FRAME_CONTENT_RECT.position.x * frame_scale,
+		content_y - HEALTH_FRAME_CONTENT_RECT.position.y * frame_scale,
+		float(_health_frame.get_width()) * frame_scale,
+		float(_health_frame.get_height()) * frame_scale
+	)
 
 
 func _draw_health() -> void:
@@ -117,15 +225,7 @@ func _draw_health() -> void:
 	if _health_frame == null:
 		return
 
-	var frame_scale := HEALTH_FRAME_WIDTH / HEALTH_FRAME_CONTENT_RECT.size.x
-	var content_height := HEALTH_FRAME_CONTENT_RECT.size.y * frame_scale
-	var content_y := 24.0 + (132.0 - content_height) * 0.5
-	var frame_rect := Rect2(
-		180.0 - HEALTH_FRAME_CONTENT_RECT.position.x * frame_scale,
-		content_y - HEALTH_FRAME_CONTENT_RECT.position.y * frame_scale,
-		float(_health_frame.get_width()) * frame_scale,
-		float(_health_frame.get_height()) * frame_scale
-	)
+	var frame_rect := _get_health_frame_rect()
 	# The full source canvas remains intact. The sloped black opening is derived
 	# from the convex hull of all segment alpha; its bounds are Rect2(181, 258, 1795, 181).
 	# Layer 01 is leftmost red; drawing the first N leaves red for last.
@@ -136,14 +236,14 @@ func _draw_health() -> void:
 		draw_texture_rect(_health_segments[i], frame_rect, false)
 
 
-func _draw_score(font: Font) -> void:
-	var txt := "SCORE " + str(score).lpad(6, "0")
+func _draw_score(font: Font, score_value: int) -> void:
+	var txt := "SCORE " + str(score_value).lpad(6, "0")
 	draw_string(font, Vector2(1410, 72), txt, HORIZONTAL_ALIGNMENT_RIGHT, 480, 48, Color(0, 0, 0, 0.7))
 	draw_string(font, Vector2(1407, 69), txt, HORIZONTAL_ALIGNMENT_RIGHT, 480, 48, Color.WHITE)
 
 
-func _draw_lives(font: Font) -> void:
-	var txt := "LIVES " + str(maxi(lives, 0))
+func _draw_lives(font: Font, lives_value: int) -> void:
+	var txt := "LIVES " + str(maxi(lives_value, 0))
 	draw_string(font, Vector2(42, 1056), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color(0, 0, 0, 0.7))
 	draw_string(font, Vector2(39, 1053), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color(0.55, 0.9, 1.0))
 
@@ -172,21 +272,21 @@ func _draw_title(font: Font) -> void:
 		draw_string(font, Vector2(960.0, 756.0), "ENTER / ESC PAUSES THE GAME", HORIZONTAL_ALIGNMENT_CENTER, -1, 33, Color(0.55, 0.58, 0.72))
 
 
-func _draw_game_over(font: Font) -> void:
+func _draw_game_over(font: Font, score_value: int) -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.05, 0.0, 0.02, 0.6))
 	draw_string(font, Vector2(963.0, 453.0), "GAME OVER", HORIZONTAL_ALIGNMENT_CENTER, -1, 108, Color(0, 0, 0, 0.8))
 	draw_string(font, Vector2(960.0, 450.0), "GAME OVER", HORIZONTAL_ALIGNMENT_CENTER, -1, 108, Color(0.95, 0.2, 0.25))
-	draw_string(font, Vector2(960.0, 585.0), "SCORE " + str(score).lpad(6, "0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
+	draw_string(font, Vector2(960.0, 585.0), "SCORE " + str(score_value).lpad(6, "0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
 	var t := Time.get_ticks_msec() * 0.001
 	if fmod(t, 1.0) < 0.62:
 		draw_string(font, Vector2(960.0, 705.0), "TAP TO TRY AGAIN" if _touch() else "PRESS ENTER TO TRY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color(1.0, 0.85, 0.25))
 
 
-func _draw_win(font: Font) -> void:
+func _draw_win(font: Font, score_value: int) -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.0, 0.03, 0.05, 0.55))
 	draw_string(font, Vector2(963.0, 423.0), "STAGE CLEAR!", HORIZONTAL_ALIGNMENT_CENTER, -1, 102, Color(0, 0, 0, 0.8))
 	draw_string(font, Vector2(960.0, 420.0), "STAGE CLEAR!", HORIZONTAL_ALIGNMENT_CENTER, -1, 102, Color(1.0, 0.85, 0.25))
-	draw_string(font, Vector2(960.0, 555.0), "FINAL SCORE " + str(score).lpad(6, "0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
+	draw_string(font, Vector2(960.0, 555.0), "FINAL SCORE " + str(score_value).lpad(6, "0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 48, Color.WHITE)
 	var t := Time.get_ticks_msec() * 0.001
 	if fmod(t, 1.0) < 0.62:
 		draw_string(font, Vector2(960.0, 675.0), "TAP TO PLAY AGAIN" if _touch() else "PRESS ENTER TO PLAY AGAIN", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color(0.55, 0.9, 1.0))

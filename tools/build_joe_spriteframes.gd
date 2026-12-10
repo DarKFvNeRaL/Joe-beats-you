@@ -1,38 +1,67 @@
 extends SceneTree
-## Build the SpriteFrames resource from normalized 307x539 source-animation outputs.
+## Build Joe's SpriteFrames resource from the color-normalized 307x539 frames.
 
-const ROOT := "res://assets/characters/joe_307x539"
+const ROOT := "res://assets/characters/joe_palette"
+const IDLE_SOURCE_COUNT := 23
+const IDLE_FPS := 23.0
 const WALK_COUNT := 29
-const JAB_COUNT := 4
+const JAB_COUNT := 7
+const STRONG_PUNCH_COUNT := 9
+const HEAD_KICK_LEGACY_COUNT := 3
+const HEAD_KICK_NEW_COUNT := 7
+const HEAD_KICK_COMBO_COUNT := 6
 const FLY_KICK_COUNT := 3
 const JUMP_COUNT := 3
-const WALK_FPS := 32.4 * 0.85  # 15% slower walk animation; movement speed is unchanged
+const JUMP_UP_COUNT := 7
+const WALK_FPS := 32.4 * 0.85
+const NON_WALK_FPS := 0.8
 
 
 func _initialize() -> void:
 	var sprite_frames := SpriteFrames.new()
 	sprite_frames.clear_all()
 
-	var idle_paths: Array[String] = [ROOT.path_join("idle.png")]
-	_add_animation(sprite_frames, "idle", idle_paths, 1.0, true)
+	# Ping-pong without repeating either endpoint: 1..23, then 22..2.
+	_add_animation(sprite_frames, "idle", _idle_ping_pong_paths(), IDLE_FPS, true)
 	_add_animation(sprite_frames, "walk", _numbered_paths("walk", WALK_COUNT), WALK_FPS, true)
-	_add_animation(sprite_frames, "jab", _numbered_paths("jab", JAB_COUNT), 1.0, false)
-	_add_animation(sprite_frames, "fly_kick", _numbered_paths("fly_kick", FLY_KICK_COUNT), 1.0, false)
+	_add_animation(sprite_frames, "jab", _numbered_paths("jab", JAB_COUNT), NON_WALK_FPS, false)
+	_add_animation(
+		sprite_frames, "strong_punch", _numbered_paths("strong_punch", STRONG_PUNCH_COUNT),
+		NON_WALK_FPS, false
+	)
+	# The processor packs source frames 1,2,3,4,5,7,8 into runtime 000..006.
+	# If rebuilding without that new source, retain the legacy three-frame clip.
+	var head_kick_count := HEAD_KICK_NEW_COUNT
+	if not FileAccess.file_exists(ROOT.path_join("head_kick/006.png")):
+		head_kick_count = HEAD_KICK_LEGACY_COUNT
+	_add_animation(
+		sprite_frames, "head_kick", _numbered_paths("head_kick", head_kick_count),
+		NON_WALK_FPS, false
+	)
+	# The grounded fourth-combo kick has its own six-frame clip; keep the seven
+	# New head-kick poses above for the separate airborne kick.
+	_add_animation(
+		sprite_frames, "head_kick_combo",
+		_numbered_paths("combo_head_kick", HEAD_KICK_COMBO_COUNT),
+		NON_WALK_FPS, false
+	)
+	_add_animation(
+		sprite_frames, "fly_kick", _numbered_paths("fly_kick", FLY_KICK_COUNT),
+		NON_WALK_FPS, false
+	)
 
-	# Keep the established runtime sequence: idle, takeoff, held-air,
-	# landing (raw source frame 4), idle. Source frame 3 is retained in
-	# source_reference below, not inserted into the playable jump sequence.
+	# Keep the legacy jump animation as a fallback only. Active no-attack
+	# jumps use jump_up and return to its source frame 1 on landing.
 	var jump_paths: Array[String] = [ROOT.path_join("idle.png")]
 	jump_paths.append_array(_numbered_paths("jump", JUMP_COUNT))
 	jump_paths.append(ROOT.path_join("idle.png"))
-	_add_animation(sprite_frames, "jump", jump_paths, 1.0, false)
-
-	# Retain raw source-only poses in the resource for consistency/review.
-	var source_reference_paths: Array[String] = [
-		ROOT.path_join("source/idle.png"),
-		ROOT.path_join("source/jump_003.png"),
-	]
-	_add_animation(sprite_frames, "source_reference", source_reference_paths, 1.0, false)
+	_add_animation(sprite_frames, "jump", jump_paths, NON_WALK_FPS, false)
+	# The seven supplied jump-up poses are mapped to physical jump height by
+	# fighter_art.gd, so frame 7 reaches the apex independent of render timing.
+	_add_animation(
+		sprite_frames, "jump_up", _numbered_paths("jump_up", JUMP_UP_COUNT),
+		NON_WALK_FPS, false
+	)
 
 	var save_path := ROOT.path_join("joe_frames.tres")
 	var error := ResourceSaver.save(sprite_frames, save_path)
@@ -55,11 +84,21 @@ func _initialize() -> void:
 		quit(1)
 		return
 	print("SPRITEFRAMES_BUILT: ", save_path)
-	print("IMPORTED_TEXTURE_SIZE: ", imported_size, " (PNG source canvas 307x539; import cap 512px)")
+	print("IMPORTED_TEXTURE_SIZE: ", imported_size, " (Joe color-normalized canvas; import cap 512px)")
 	for animation in sprite_frames.get_animation_names():
 		print("  ", animation, ": ", sprite_frames.get_frame_count(animation),
 			" frame(s), ", sprite_frames.get_animation_speed(animation), " fps")
 	quit(0)
+
+
+func _idle_ping_pong_paths() -> Array[String]:
+	var paths: Array[String] = []
+	var folder := ROOT.path_join("idle_loop")
+	for index in range(IDLE_SOURCE_COUNT):
+		paths.append(folder.path_join("%03d.png" % index))
+	for index in range(IDLE_SOURCE_COUNT - 2, 0, -1):
+		paths.append(folder.path_join("%03d.png" % index))
+	return paths
 
 
 func _numbered_paths(folder: String, count: int) -> Array[String]:

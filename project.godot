@@ -15,6 +15,11 @@ GameState="*res://autoload/game_state.gd"
 Hitstop="*res://autoload/hitstop.gd"
 
 
+[physics]
+
+common/physics_interpolation=true
+
+
 [display]
 
 window/size/viewport_width=1920

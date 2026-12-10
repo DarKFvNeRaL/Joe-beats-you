@@ -8,22 +8,79 @@
   "walk_overall_scale": 1.039682,
   "walk_width_multiplier": 1.1330000000000002,
   "walk_height_only_scale": 0.98,
+  "walk_thickness_scale": 0.9,
   "unsharp_strength_factor": 0.24,
-  "walk_skin_match": {
-    "reference": "idle/Jab guard head-zone median RGB",
+  "idle_animation": {
+    "source_frames": 23,
+    "fps": 23.0,
+    "ping_pong_order": "1..23..2",
+    "cycle_seconds": 1.9130434782608696,
+    "height_scale_to_guard_reference": 1.01,
+    "extra_shader_bob": false
+  },
+  "walk_reference_skin_match": {
+    "reference": "walking-frame head-zone median RGB before walk-only thickness adjustment",
     "metrics": {
-      "frames": 29.0,
-      "max_median_rgb_delta": 0.5
+      "frames": 66.0,
+      "max_median_rgb_delta": 1.0,
+      "reference_median_rgb": [
+        243.0,
+        148.0,
+        83.0
+      ]
     }
   },
-  "frames_by_folder": {
-    "fly_kick": 3,
-    ".": 1,
-    "jab": 4,
-    "jump": 3,
-    "walk": 29,
-    "source": 2
+  "airborne_head_kick_animation": {
+    "source_folder": "animations/joe/New head kick",
+    "source_frames": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      7,
+      8
+    ],
+    "peak_source_frame": 8,
+    "rise_units": 6,
+    "peak_hold_units": 11,
+    "recovery_units": 6,
+    "duration_seconds": 0.52,
+    "active_window_seconds": [
+      0.16,
+      0.31
+    ]
   },
-  "art_policy": "uniform contain, horizontal center, feet/bottom anchored; latest walk-only change reduces visible height by 2% with width unchanged; previous uniform size and width/thickness corrections remain; runtime animation clips use 24% of original pre-downscale unsharp strength; 2.5D specular, rim and contrast are subdued; no content clipping",
-  "runtime_policy": "existing normalized clips; source idle and jump 3 retained as reference-only SpriteFrames animations"
+  "combo_head_kick_animation": {
+    "source_folder": "animations/joe/head kick",
+    "source_frames": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "peak_source_frame": 4,
+    "peak_hold_seconds": 0.25,
+    "move_duration_seconds": 0.52,
+    "active_window_seconds": [
+      0.16,
+      0.31
+    ]
+  },
+  "frames_by_folder": {
+    "combo_head_kick": 6,
+    "fly_kick": 3,
+    "head_kick": 7,
+    ".": 1,
+    "idle_loop": 23,
+    "jab": 7,
+    "jump": 3,
+    "jump_up": 7,
+    "strong_punch": 9,
+    "walk": 29
+  },
+  "art_policy": "uniform contain, horizontal center, feet/bottom anchored; new idle loop uses a 1% height fit to match the legacy guard body scale; skin tone and clothing swatches use the walking reference; new jump-up frames use the established standing scale and canvas; walk art keeps its height-only correction and receives a 10% horizontal thickness reduction about the fixed canvas center; runtime clips use 24% of original pre-downscale unsharp strength; 2.5D specular, rim and contrast are subdued; no content clipping",
+  "runtime_policy": "idle uses idle_loop frames 1..23..2 at 23 fps (44-step ping-pong, no additive shader bob); no-attack jump uses jump-up frames 1..7..1 by jump height, with frame 7 at apex and frame 1 held on landing (legacy landing pose unused); fourth-combo ground head kick uses animations/joe/head kick frames 1..6 and holds source frame 4 at full extension for exactly 0.25s within the unchanged 0.52s move and 0.16..0.31s active window; airborne kick remains on the separate New head kick sequence 1,2,3,4,5,7,8 by jump height; also walk, jab, strong_punch and fly_kick; raw source poses remain under animations/joe"
 }

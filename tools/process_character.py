@@ -2,19 +2,31 @@
 """Process Joe's raw art into game-ready sprites.
 
 Input (in the repo):        animations/joe/
-  - idle.png                 transparent fallback pose
+  - idle.png                 legacy transparent guard/reference pose
+  - New idle/1..23.png       transparent idle-loop frames when present
   - walking/1..29.png        transparent 1920x1080 frames, numeric order
-  - Jab/1..4.png             transparent punch frames (directory match is
-                             case-insensitive; frame 1 == frame 4)
+  - Jab/1..4.png             transparent guard/reference frames (directory
+                             match is case-insensitive; frame 1 == frame 4)
+  - New Jab/1..7.png         transparent active-jab poses (when present, they
+                             replace Jab as the runtime jab; frame order is numeric)
+  - New power punch/1..11.png
+                             transparent power-punch poses; the runtime uses
+                             source frames 1..9 and retains 10..11 unused
+  - strong punch/1..3.png    legacy strong-punch fallback poses; frame 2 is
+                             the held full extension
+  - New head kick/1,2,3,4,5,7,8.png
+                             jumping head-kick poses; source 8 is peak (6 is absent)
+  - head kick/1..6.png       grounded fourth-combo kick; source frame 4 is peak
+                             and prep_sprites.py builds its separate runtime clip
+  - head kick/1..3.png       optional legacy head-kick fallback if restored
   - fly kick/1..3.png        transparent airborne-kick frames
+  - New jump up/1..7.png  transparent upward jump poses; frame 7 is the peak
   - up jump no attack/1..4.png
-                             transparent jump frames; runtime uses 1, 2, 4
-                             and omits source frame 3 (frame 1 == frame 4)
+                             legacy jump/landing poses; source 3 is omitted
 
-Output (in the repo):       assets/characters/joe/
-  - idle.png, walk/NNN.png, jab/NNN.png, fly_kick/NNN.png,
-    jump/NNN.png, shadow.png (legacy idle-pose artifact) — shared canvas/anchor
-  - (also regenerates) scripts/art/joe_frames.gd
+This module is the internal normalizer used by `tools/prep_sprites.py`.
+That entry point stages these outputs outside the repository before writing
+307x539 runtime frames. This helper does not generate frame-list scripts.
 
 Design notes:
   * Background removal: colour-distance ramp ALONE ate the character's dark
@@ -24,12 +36,19 @@ Design notes:
   * Walk frames carry soft body alpha (render noise) — harden to binary
     before downscaling or the character looks ghostly.
   * Shared bounding box + bottom-anchoring keeps feet planted (no jitter).
-  * The active idle pose is derived from Jab frame 1; walk has its own
-    source scale based on mean solid-body height. The other clips use the
-    matching standing-pose scale, then all are placed on one shared canvas.
+  * New head kick/ is numerically ordered as source 1,2,3,4,5,7,8; the
+    supplied source frame 8 is the jumping-kick peak, and source 6 is skipped.
+    The six images in head kick/ are a separate grounded combo clip; the
+    prep_sprites.py wrapper aligns their canvas/scale and holds source frame 4.
+  * idle.png remains the legacy Jab guard/reference pose for scale setup;
+    New idle/ supplies the runtime loop. New jump up/ supplies the seven
+    ascending poses; the legacy jump set remains as fallback/reference, but
+    the active jump lands on New jump up frame 1. Walk has its own source
+    scale based on mean solid-body height; all clips share one canvas. The
+    final prep_sprites pass treats the processed walk colors as canonical.
   * The current walk drop is 29 numbered frames (1..29) and is sorted
     numerically; lexicographic order would scramble 1, 10, 11, ..., 2.
-  * If new walks are uploaded, just re-run this script.
+  * If new walks are uploaded, re-run `tools/prep_sprites.py`.
 """
 import os
 import sys
@@ -42,15 +61,11 @@ PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(PROJ, "animations", "joe")
 if not os.path.exists(os.path.join(SRC, "idle.png")):
     SRC = "/home/user/assets-src/joe"
-OUT_ROOT = os.path.join(PROJ, "assets", "characters", "joe")
-FRAMES_GD = os.path.join(PROJ, "scripts", "art", "joe_frames.gd")
+OUT_ROOT: str | None = None
 
-WALK_FPS = 32.4         # additional 10% slower than the previous 36.0 fps
 JAB_LOWER_BODY_LOCK_RATIO = 0.465  # pin legs to the guard pose from the belt down
 TARGET_H = 220          # on-screen height in game px (1080p)
-WALK_GROW = 1.0         # all size patches reverted; source art is pre-sized
-WALK_FAT = 1.0
-IDLE_MIRROR = False     # Joe's art faces RIGHT; flip_h handles left-facing
+IDLE_LOOP_HEIGHT_SCALE = 1.01  # match the new loop's visible height to Joe's legacy guard reference
 BG = np.array([41, 40, 53], dtype=float)   # legacy idle background colour
 BG_DIST = 15.0          # |px - bg| below this seeds the background flood
 HOLE_FILL = 400         # enclosed transparent islands smaller than this -> opaque
@@ -273,7 +288,9 @@ def paste(canvas: Image.Image, crop: Image.Image, scale: float, cx: int,
     canvas.alpha_composite(r, (x, y))
 
 
-def main() -> int:
+def main(*, walk_grow: float, walk_fat: float) -> int:
+    if OUT_ROOT is None:
+        raise RuntimeError("Run tools/prep_sprites.py; this module is an internal helper.")
     idle_path = os.path.join(SRC, "idle.png")
     if not os.path.exists(idle_path):
         print("missing", idle_path)
@@ -294,8 +311,6 @@ def main() -> int:
         idle = keep_largest_component(idle_src)
     else:
         idle = keep_largest_component(harden_alpha(key_background(idle_src)))
-    if IDLE_MIRROR:
-        idle = idle.transpose(Image.FLIP_LEFT_RIGHT)
     ib = content_bbox(idle)
     idle_crop = idle.crop(ib)
     print(f"idle native_alpha={native_alpha} bbox={ib} crop={idle_crop.size}")
@@ -324,23 +339,171 @@ def main() -> int:
           f"mean={sum(solid_hs) / len(solid_hs):.1f}")
     walk_crops = [w.crop(union) for w in walks]
 
-    # --- jab: clean transparent frames from Jab/ or jab/ (directory name
-    #     matched case-insensitively; frames are numbered). Shared union box
-    #     + bottom anchoring keeps the pose stable. ---
-    jab_dir = _find_named_dir(SRC, "jab")
-    jab_src = _png_frames(jab_dir)
+    # --- jab: retain the established Jab/ guard set as the idle/reference
+    #     pose. When New Jab/ exists, its seven numbered frames drive gameplay;
+    #     otherwise the legacy Jab/ frames remain the fallback. Each clip gets
+    #     a shared crop and its own standing-height scale so introducing the
+    #     new arm poses does not resize idle, walk, fly-kick, or finishers. ---
+    legacy_jab_dir = _find_named_dir(SRC, "jab")
+    legacy_jab_src = _png_frames(legacy_jab_dir)
+    legacy_jabs = []
+    legacy_jab_crops = []
+    legacy_junion = None
+    if legacy_jab_src:
+        legacy_jabs = [
+            keep_largest_component(harden_alpha(Image.open(path).convert("RGBA")))
+            for path in legacy_jab_src
+        ]
+        for frame in legacy_jabs:
+            box = content_bbox(frame, alpha_min=64, min_count=6)
+            legacy_junion = box if legacy_junion is None else (
+                min(legacy_junion[0], box[0]), min(legacy_junion[1], box[1]),
+                max(legacy_junion[2], box[2]), max(legacy_junion[3], box[3]))
+        legacy_jab_crops = [frame.crop(legacy_junion) for frame in legacy_jabs]
+
+    # --- new idle: keep the established static idle.png as the scale
+    #     reference, but generate a separate runtime loop from all 23 supplied
+    #     poses. A shared crop/scale and bottom anchor prevent frame jitter. ---
+    new_idle_dir = _find_named_dir(SRC, "new idle")
+    new_idle_src = _png_frames(new_idle_dir)
+    idle_animation_frames = []
+    idle_animation_crops = []
+    idle_animation_union = None
+    if new_idle_src:
+        if len(new_idle_src) != 23:
+            raise RuntimeError(f"Expected 23 New idle frames, found {len(new_idle_src)}")
+        idle_animation_frames = [
+            keep_largest_component(harden_alpha(Image.open(path).convert("RGBA")))
+            for path in new_idle_src
+        ]
+        for frame in idle_animation_frames:
+            box = content_bbox(frame, alpha_min=64, min_count=6)
+            idle_animation_union = box if idle_animation_union is None else (
+                min(idle_animation_union[0], box[0]),
+                min(idle_animation_union[1], box[1]),
+                max(idle_animation_union[2], box[2]),
+                max(idle_animation_union[3], box[3]),
+            )
+        idle_animation_crops = [
+            frame.crop(idle_animation_union) for frame in idle_animation_frames
+        ]
+        print(
+            f"idle loop: {len(idle_animation_crops)} frames, "
+            f"New idle union bbox={idle_animation_union}"
+        )
+
+    new_jab_dir = _find_named_dir(SRC, "new jab")
+    new_jab_src = _png_frames(new_jab_dir)
+    use_new_jab = bool(new_jab_src)
+    if use_new_jab and len(new_jab_src) != 7:
+        raise RuntimeError(f"Expected 7 New Jab frames, found {len(new_jab_src)}")
+
+    jab_src = new_jab_src if use_new_jab else legacy_jab_src
     jab_crops = []
     junion = None
-    if jab_src:
-        jabs = [keep_largest_component(harden_alpha(Image.open(p).convert("RGBA")))
-                for p in jab_src]
-        for j in jabs:
-            b = content_bbox(j, alpha_min=64, min_count=6)
-            junion = b if junion is None else (
-                min(junion[0], b[0]), min(junion[1], b[1]),
-                max(junion[2], b[2]), max(junion[3], b[3]))
-        jab_crops = [j.crop(junion) for j in jabs]
-        print(f"jab: {len(jab_crops)} frames union bbox={junion}")
+    if use_new_jab:
+        jabs = [
+            keep_largest_component(harden_alpha(Image.open(path).convert("RGBA")))
+            for path in jab_src
+        ]
+        for frame in jabs:
+            box = content_bbox(frame, alpha_min=64, min_count=6)
+            junion = box if junion is None else (
+                min(junion[0], box[0]), min(junion[1], box[1]),
+                max(junion[2], box[2]), max(junion[3], box[3]))
+        jab_crops = [frame.crop(junion) for frame in jabs]
+    else:
+        jab_crops = legacy_jab_crops
+        junion = legacy_junion
+    if jab_crops:
+        source_label = "New Jab" if use_new_jab else "Jab"
+        print(f"jab: {len(jab_crops)} frames from {source_label} union bbox={junion}")
+
+    # --- power punch: prefer New power punch/ when present. The source drop
+    #     contains 11 images, but the requested runtime cycle uses only 1..9;
+    #     keep source 10..11 archived and unplayed. The legacy strong punch
+    #     remains the fallback when the new folder is absent. ---
+    legacy_strong_punch_dir = _find_named_dir(SRC, "strong punch")
+    legacy_strong_punch_src = _png_frames(legacy_strong_punch_dir)
+    new_power_punch_dir = _find_named_dir(SRC, "new power punch")
+    new_power_punch_all_src = _png_frames(new_power_punch_dir)
+    use_new_power_punch = bool(new_power_punch_all_src)
+    if use_new_power_punch:
+        numbered_power_frames = {
+            int(os.path.splitext(os.path.basename(path))[0]): path
+            for path in new_power_punch_all_src
+            if os.path.splitext(os.path.basename(path))[0].isdigit()
+        }
+        missing_power_frames = [
+            index for index in range(1, 10) if index not in numbered_power_frames
+        ]
+        if missing_power_frames:
+            raise RuntimeError(
+                "New power punch is missing requested source frames: "
+                + ", ".join(str(index) for index in missing_power_frames)
+            )
+        strong_punch_src = [numbered_power_frames[index] for index in range(1, 10)]
+    else:
+        strong_punch_src = legacy_strong_punch_src
+
+    strong_punch_crops = []
+    strong_union = None
+    if strong_punch_src:
+        strong_frames = [
+            keep_largest_component(harden_alpha(Image.open(path).convert("RGBA")))
+            for path in strong_punch_src
+        ]
+        for frame in strong_frames:
+            box = content_bbox(frame, alpha_min=64, min_count=6)
+            strong_union = box if strong_union is None else (
+                min(strong_union[0], box[0]), min(strong_union[1], box[1]),
+                max(strong_union[2], box[2]), max(strong_union[3], box[3]))
+        strong_punch_crops = [frame.crop(strong_union) for frame in strong_frames]
+        source_label = "New power punch 1..9" if use_new_power_punch else "strong punch"
+        print(
+            f"strong punch: {len(strong_punch_crops)} frames from {source_label} "
+            f"union bbox={strong_union}"
+        )
+
+    # --- airborne head kick: prefer New head kick source frames 1,2,3,4,5,7,8;
+    #     source 8 is the jump peak. A restored legacy three-pose clip remains a
+    #     fallback. The six linked ground-combo poses in head kick/ are processed
+    #     separately by prep_sprites.build_combo_head_kick(). ---
+    new_head_kick_src = _png_frames(_find_named_dir(SRC, "new head kick"))
+    legacy_head_kick_src = _png_frames(_find_named_dir(SRC, "head kick"))
+    head_kick_src = new_head_kick_src if new_head_kick_src else legacy_head_kick_src
+    head_kick_source_label = "New head kick" if new_head_kick_src else "legacy head kick"
+    head_kick_source_numbers = [os.path.splitext(os.path.basename(path))[0]
+                                for path in head_kick_src]
+    head_kick_crops = []
+    head_kick_union = None
+    if head_kick_src:
+        if new_head_kick_src:
+            expected_head_kick_numbers = ["1", "2", "3", "4", "5", "7", "8"]
+            if head_kick_source_numbers != expected_head_kick_numbers:
+                raise RuntimeError(
+                    "Expected New head kick source frames "
+                    f"{','.join(expected_head_kick_numbers)}, found "
+                    f"{','.join(head_kick_source_numbers)}"
+                )
+        elif len(head_kick_src) != 3:
+            raise RuntimeError(
+                f"Expected 3 legacy head-kick frames, found {len(head_kick_src)}"
+            )
+        head_kick_frames = [
+            keep_largest_component(harden_alpha(Image.open(path).convert("RGBA")))
+            for path in head_kick_src
+        ]
+        for frame in head_kick_frames:
+            b = content_bbox(frame, alpha_min=64, min_count=6)
+            head_kick_union = b if head_kick_union is None else (
+                min(head_kick_union[0], b[0]), min(head_kick_union[1], b[1]),
+                max(head_kick_union[2], b[2]), max(head_kick_union[3], b[3]))
+        head_kick_crops = [frame.crop(head_kick_union) for frame in head_kick_frames]
+        print(
+            f"head kick: {len(head_kick_crops)} frames from {head_kick_source_label} "
+            f"({','.join(head_kick_source_numbers)}); union bbox={head_kick_union}"
+        )
 
     # --- fly kick: same source scale as the jab, but use a shared X crop
     #     and each frame's own bottom edge. This strips any baked-in lift so
@@ -365,12 +528,10 @@ def main() -> int:
         ]
         print(f"fly kick: {len(fly_kick_crops)} frames union bbox={fly_union}")
 
-    # --- jump ("up jump no attack"): runtime uses source 1 for takeoff,
-    #     source 2 for the held airborne pose, and source 4 for landing.
-    #     Source frame 3 is intentionally omitted from the generated clip
-    #     (the raw file stays untouched). Frame 1 == frame 4 in this drop.
-    #     Each selected pose keeps its own bottom edge so physics supplies
-    #     all vertical lift. ---
+    # --- Legacy jump fallback ("up jump no attack"): keep source 1 for
+    #     takeoff, source 2 held in air, and source 4 for landing. Source frame
+    #     3 is omitted. The active New jump up path replaces these poses and
+    #     lands on its own source frame 1. ---
     jump_dir = _find_named_dir(SRC, "up jump no attack")
     jump_src = [
         path for path in _png_frames(jump_dir)
@@ -395,54 +556,163 @@ def main() -> int:
         print(f"jump: {len(jump_crops)} runtime poses (source {selected}; "
               f"source 3 omitted) union bbox={jmp_union}")
 
-    # --- NEW idle pose = jab frame 1, run through the exact same
-    #     crop/scale/sharpen path as the jab set: identical palette,
-    #     the baked floor shadow comes along, and the output is
-    #     byte-identical to jab/000.png (the old illustration was a
-    #     brighter palette with no shadow). Falls back to
-    #     animations/joe/idle.png when the jab folder is missing. ---
-    idle_from_jab = bool(jab_crops)
+    # --- New jump-up art: preserve all seven authored upward poses. The old
+    #     jump output remains intact for legacy fallback/reference use. ---
+    new_jump_up_dir = _find_named_dir(SRC, "new jump up")
+    new_jump_up_src = _png_frames(new_jump_up_dir)
+    new_jump_up_crops = []
+    new_jump_up_union = None
+    new_jump_up_boxes = []
+    if new_jump_up_src:
+        if len(new_jump_up_src) != 7:
+            raise RuntimeError(
+                f"Expected 7 New jump up frames, found {len(new_jump_up_src)}"
+            )
+        new_jump_frames = [
+            keep_largest_component(harden_alpha(Image.open(path).convert("RGBA")))
+            for path in new_jump_up_src
+        ]
+        for frame in new_jump_frames:
+            box = content_bbox(frame, alpha_min=64, min_count=6)
+            new_jump_up_boxes.append(box)
+            new_jump_up_union = box if new_jump_up_union is None else (
+                min(new_jump_up_union[0], box[0]),
+                min(new_jump_up_union[1], box[1]),
+                max(new_jump_up_union[2], box[2]),
+                max(new_jump_up_union[3], box[3]),
+            )
+        new_jump_up_crops = [
+            frame.crop((new_jump_up_union[0], box[1],
+                        new_jump_up_union[2], box[3]))
+            for frame, box in zip(new_jump_frames, new_jump_up_boxes)
+        ]
+        print(
+            f"new jump up: {len(new_jump_up_crops)} poses, peak source frame 7; "
+            f"union bbox={new_jump_up_union}"
+        )
+
+    # --- Keep the established idle pose = legacy Jab frame 1. The new jab's
+    #     frame 1 is an attack pose, so it must not replace the idle/reference
+    #     artwork. Fall back to animations/joe/idle.png if Jab/ is missing. ---
+    idle_from_jab = bool(legacy_jab_crops)
     if idle_from_jab:
-        idle_crop = jab_crops[0]
-        print("idle: NEW pose = jab frame 1 (same crop/scale/palette/shadow)")
+        idle_crop = legacy_jab_crops[0]
+        print("idle: preserving legacy Jab frame 1 as the guard/reference pose")
 
     # --- per-source scale: each render maps its own reference pose to
     #     TARGET_H, then EVERY set shares ONE canvas so anchors stay fixed
     #     across idle/walk/jab/jump/fly-kick (no size pop at state changes). ---
     s_idle = TARGET_H / idle_crop.height
+    s_idle_animation = (
+        TARGET_H * IDLE_LOOP_HEIGHT_SCALE
+        / (idle_animation_union[3] - idle_animation_union[1])
+        if idle_animation_union else s_idle
+    )
+    s_jump_up = s_idle
     # Walk maps its MEAN solid body height to TARGET_H (stride bob
     # averages out). The old union->TARGET_H mapping counted the AA
     # fringe above the head and the shadow sliver below the feet, so
     # every mid-stride frame rendered 2-6px shorter than idle/jab —
     # "the walk looks smaller".
     mean_solid = sum(solid_hs) / len(solid_hs) if solid_hs else float(TARGET_H)
-    s_walk = TARGET_H * WALK_GROW / mean_solid
-    s_jab = TARGET_H / (junion[3] - junion[1]) if junion else 1.0
+    s_walk = TARGET_H * walk_grow / mean_solid
+    # Keep the legacy standing-pose scale for unrelated clips. The new jab
+    # has its own source scale, normalized to the same target body height.
+    s_reference_jab = (
+        TARGET_H / (legacy_junion[3] - legacy_junion[1])
+        if legacy_junion else (
+            TARGET_H / (junion[3] - junion[1]) if junion else 1.0
+        )
+    )
+    s_jab = TARGET_H / (junion[3] - junion[1]) if junion else s_reference_jab
+    s_fly = s_reference_jab
+    s_strong = (
+        TARGET_H / (strong_union[3] - strong_union[1])
+        if strong_union else s_reference_jab
+    )
+    s_head_kick = (
+        TARGET_H / (head_kick_union[3] - head_kick_union[1])
+        if head_kick_union else s_reference_jab
+    )
     cw = max(round(idle_crop.width * s_idle),
-             round((union[2] - union[0]) * s_walk * WALK_FAT),
+             round((union[2] - union[0]) * s_walk * walk_fat),
              round((junion[2] - junion[0]) * s_jab) if junion else 0,
-             round((fly_union[2] - fly_union[0]) * s_jab) if fly_union else 0,
+             round((fly_union[2] - fly_union[0]) * s_fly) if fly_union else 0,
              round((jmp_union[2] - jmp_union[0]) * s_idle) if jmp_union else 0)
-    # The shared canvas must fit the walk stride and the widest/highest
-    # action pose. Every clip is bottom-anchored to this same box so the
-    # fighter origin, depth scale and planted shadow remain consistent.
+    # The shared canvas must fit the established walk/action set. Keep this
+    # calculation independent of New idle so adding idle art cannot resize any
+    # existing runtime pose; the new loop is validated against this canvas.
     walk_canvas_h = int(np.ceil((union[3] - union[1]) * s_walk))
     jump_canvas_h = max(
         (int(np.ceil(crop.height * s_idle)) for crop in jump_crops), default=0)
     fly_canvas_h = max(
-        (int(np.ceil(crop.height * s_jab)) for crop in fly_kick_crops), default=0)
+        (int(np.ceil(crop.height * s_fly)) for crop in fly_kick_crops), default=0)
     ch = max(TARGET_H, walk_canvas_h, jump_canvas_h, fly_canvas_h)
-    print(f"s_idle={s_idle:.3f} s_walk={s_walk:.3f} s_jab={s_jab:.3f} "
-          f"canvas={cw}x{ch}")
+    if idle_animation_crops:
+        idle_animation_canvas_w = max(
+            int(np.ceil(crop.width * s_idle_animation))
+            for crop in idle_animation_crops
+        )
+        idle_animation_canvas_h = max(
+            int(np.ceil(crop.height * s_idle_animation))
+            for crop in idle_animation_crops
+        )
+        if idle_animation_canvas_w > cw or idle_animation_canvas_h > ch:
+            raise RuntimeError(
+                "New idle exceeds Joe's established shared canvas "
+                f"({idle_animation_canvas_w}x{idle_animation_canvas_h} > {cw}x{ch}); "
+                "refusing to resize existing runtime poses"
+            )
+    if new_jump_up_crops:
+        new_jump_up_canvas_w = max(
+            int(np.ceil(crop.width * s_jump_up)) for crop in new_jump_up_crops
+        )
+        new_jump_up_canvas_h = max(
+            int(np.ceil(crop.height * s_jump_up)) for crop in new_jump_up_crops
+        )
+        if new_jump_up_canvas_w > cw or new_jump_up_canvas_h > ch:
+            raise RuntimeError(
+                "New jump-up art exceeds Joe's established shared canvas "
+                f"({new_jump_up_canvas_w}x{new_jump_up_canvas_h} > {cw}x{ch}); "
+                "refusing to resize existing runtime poses"
+            )
+    if strong_punch_crops and strong_union is not None:
+        strong_w = int(np.ceil((strong_union[2] - strong_union[0]) * s_strong))
+        strong_h = int(np.ceil((strong_union[3] - strong_union[1]) * s_strong))
+        if strong_w > cw or strong_h > ch:
+            raise RuntimeError(
+                f"Strong-punch frames require {strong_w}x{strong_h}, "
+                f"exceeding the existing shared canvas {cw}x{ch}"
+            )
+    if head_kick_crops and head_kick_union is not None:
+        head_kick_w = int(np.ceil((head_kick_union[2] - head_kick_union[0]) * s_head_kick))
+        head_kick_h = int(np.ceil((head_kick_union[3] - head_kick_union[1]) * s_head_kick))
+        if head_kick_w > cw or head_kick_h > ch:
+            raise RuntimeError(
+                f"Head-kick frames require {head_kick_w}x{head_kick_h}, "
+                f"exceeding the existing shared canvas {cw}x{ch}"
+            )
+    print(f"s_idle={s_idle:.3f} s_idle_animation={s_idle_animation:.3f} "
+          f"s_jump_up={s_jump_up:.3f} s_walk={s_walk:.3f} s_jab={s_jab:.3f} "
+          f"s_fly={s_fly:.3f} s_strong={s_strong:.3f} "
+          f"s_head_kick={s_head_kick:.3f} canvas={cw}x{ch}")
 
+    idle_animation_out = os.path.join(OUT_ROOT, "idle_loop")
     walk_out = os.path.join(OUT_ROOT, "walk")
     jab_out = os.path.join(OUT_ROOT, "jab")
+    strong_punch_out = os.path.join(OUT_ROOT, "strong_punch")
+    head_kick_out = os.path.join(OUT_ROOT, "head_kick")
     fly_kick_out = os.path.join(OUT_ROOT, "fly_kick")
     jump_out = os.path.join(OUT_ROOT, "jump")
+    jump_up_out = os.path.join(OUT_ROOT, "jump_up")
+    _prepare_output_dir(idle_animation_out, len(idle_animation_crops))
     _prepare_output_dir(walk_out, len(walk_crops))
     _prepare_output_dir(jab_out, len(jab_crops))
+    _prepare_output_dir(strong_punch_out, len(strong_punch_crops))
+    _prepare_output_dir(head_kick_out, len(head_kick_crops))
     _prepare_output_dir(fly_kick_out, len(fly_kick_crops))
     _prepare_output_dir(jump_out, len(jump_crops))
+    _prepare_output_dir(jump_up_out, len(new_jump_up_crops))
 
     idle_canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     if idle_from_jab:
@@ -452,9 +722,14 @@ def main() -> int:
         paste(idle_canvas, idle_crop, s_idle, cw // 2,
               sharpen_pct=IDLE_SHARPEN_PCT, sharpen_radius=IDLE_SHARPEN_RADIUS)
     idle_canvas.save(os.path.join(OUT_ROOT, "idle.png"), optimize=True)
-    # Skin-tone match target (user: walk skin reads LIGHTER than idle/jab):
-    # head-zone mean of the shipped idle canvas — walk frames are matched
-    # in this exact coordinate space, skin pixels only.
+    for i, crop in enumerate(idle_animation_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_idle_animation, cw // 2,
+              sharpen_pct=ANIMATION_SHARPEN_PCT)
+        c.save(os.path.join(idle_animation_out, f"{i:03d}.png"), optimize=True)
+    # Preserve the established walk skin adjustment against the legacy idle
+    # reference. The final prep_sprites pass measures this resulting walk color
+    # and uses it as the canonical skin reference for every other Joe clip.
     skin_target = _head_skin_mean(np.array(idle_canvas).astype(float))
 
     # Legacy static idle-pose shadow artifact, retained for older tools.
@@ -468,11 +743,11 @@ def main() -> int:
 
     for i, crop in enumerate(walk_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        paste(c, crop, s_walk, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT, x_mult=WALK_FAT)
+        paste(c, crop, s_walk, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT, x_mult=walk_fat)
         c = match_skin_frame(c, skin_target)
         c.save(os.path.join(walk_out, f"{i:03d}.png"), optimize=True)
 
-    # --- jab output: same canvas and stance scale as idle/walk ---
+    # --- jab output: same shared canvas and target body height as idle/walk ---
     # The source PNGs shift Joe's legs between punch poses. Keep the jab
     # pose in the upper body, but pin everything below the belt line to the
     # guard/idle frame so the feet and legs stay planted through the jab.
@@ -480,66 +755,60 @@ def main() -> int:
     for i, crop in enumerate(jab_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         paste(c, crop, s_jab, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
-        if idle_from_jab and i > 0:
+        if idle_from_jab and (use_new_jab or i > 0):
             lower_body = idle_canvas.crop((0, jab_lock_y, cw, ch))
             c.paste(lower_body, (0, jab_lock_y))
         c.save(os.path.join(jab_out, f"{i:03d}.png"), optimize=True)
 
-    # --- fly-kick output: use the jab scale so the airborne art doesn't
-    #     grow/shrink as Joe transitions between ground and air attacks. ---
+    # --- power-punch output: keep the requested 1..9 poses on the established
+    #     shared 307x539 canvas and feet anchor. The legacy three-pose source is
+    #     still the fallback when New power punch/ is absent. ---
+    for i, crop in enumerate(strong_punch_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_strong, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        c.save(os.path.join(strong_punch_out, f"{i:03d}.png"), optimize=True)
+
+    # --- head-kick output: same standing scale and feet anchor, with one shared
+    #     pose crop so the final full-extension peak stays inside the canvas. ---
+    for i, crop in enumerate(head_kick_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_head_kick, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        c.save(os.path.join(head_kick_out, f"{i:03d}.png"), optimize=True)
+
+    # --- fly-kick output: keep the established Jab-reference scale so the
+    #     airborne art does not change size when the new jab is added. ---
     for i, crop in enumerate(fly_kick_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        paste(c, crop, s_jab, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        paste(c, crop, s_fly, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
         c.save(os.path.join(fly_kick_out, f"{i:03d}.png"), optimize=True)
 
-    # --- jump output: same canvas/anchor, s_idle (standing scale) ---
+    # Keep legacy jump poses in the asset set for fallback/reference use.
     for i, crop in enumerate(jump_crops):
         c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         paste(c, crop, s_idle, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
         c.save(os.path.join(jump_out, f"{i:03d}.png"), optimize=True)
 
-    # --- generate the frame-path holder script ---
-    lines = [
-        "extends RefCounted",
-        "## Generated by tools/process_character.py — do not edit by hand.",
-        'const IDLE := "res://assets/characters/joe/idle.png"',
-        "const WALK := [",
-    ]
-    for i in range(len(walk_crops)):
-        lines.append(f'\t"res://assets/characters/joe/walk/{i:03d}.png",')
-    lines.append("]")
-    lines.append("const JAB := [")
-    for i in range(len(jab_crops)):
-        lines.append(f'\t"res://assets/characters/joe/jab/{i:03d}.png",')
-    lines.append("]")
-    lines.append("const FLY_KICK := [")
-    for i in range(len(fly_kick_crops)):
-        lines.append(f'\t"res://assets/characters/joe/fly_kick/{i:03d}.png",')
-    lines.append("]")
-    # JUMP wraps the selected source 1/2/4 poses with IDLE at BOTH ends;
-    # source frame 3 is intentionally absent from the runtime animation.
-    lines.append('## JUMP poses: takeoff source 1, held-air source 2, landing source 4.')
-    lines.append("const JUMP := [")
-    lines.append('\t"res://assets/characters/joe/idle.png",')
-    for i in range(len(jump_crops)):
-        lines.append(f'\t"res://assets/characters/joe/jump/{i:03d}.png",')
-    lines.append('\t"res://assets/characters/joe/idle.png",')
-    lines.append("]")
-    lines.append(f"const WALK_FPS := {WALK_FPS}")
-    with open(FRAMES_GD, "w") as f:
-        f.write("\n".join(lines) + "\n")
+    # New ascent poses use the same standing scale, canvas, and feet anchor.
+    for i, crop in enumerate(new_jump_up_crops):
+        c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        paste(c, crop, s_jump_up, cw // 2, sharpen_pct=ANIMATION_SHARPEN_PCT)
+        c.save(os.path.join(jump_up_out, f"{i:03d}.png"), optimize=True)
 
-    output_dirs = (walk_out, jab_out, fly_kick_out, jump_out)
+    output_dirs = (idle_animation_out, walk_out, jab_out, strong_punch_out,
+                   head_kick_out, fly_kick_out, jump_out, jump_up_out)
     total = sum(os.path.getsize(os.path.join(directory, name))
                 for directory in output_dirs for name in os.listdir(directory)
                 if name.lower().endswith(".png"))
     total += os.path.getsize(os.path.join(OUT_ROOT, "idle.png"))
     total += os.path.getsize(os.path.join(OUT_ROOT, "shadow.png"))
-    print(f"wrote {len(walk_crops)} walk + {len(jab_crops)} jab + "
-          f"{len(fly_kick_crops)} fly-kick + {len(jump_crops)} jump frames "
-          f"plus idle/shadow; total={total // 1024} KB and joe_frames.gd")
+    print(f"wrote {len(idle_animation_crops)} idle-loop + {len(walk_crops)} walk + "
+          f"{len(jab_crops)} jab + {len(strong_punch_crops)} strong-punch + "
+          f"{len(head_kick_crops)} head-kick + {len(fly_kick_crops)} fly-kick + "
+          f"{len(jump_crops)} legacy jump + {len(new_jump_up_crops)} new jump-up frames "
+          f"plus reference idle/shadow; total={total // 1024} KB")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    print("Use `python tools/prep_sprites.py`; this file is the internal normalizer.")
+    sys.exit(2)
